@@ -1,13 +1,18 @@
 ---
 name: rust
-description: This skill should be used when writing or reviewing Rust in
-  long-running system daemons — archetypes like a privileged musl-static root
-  daemon (axum metrics, netlink/proc-connector, no-C/no-TLS) and an input/AV
-  device daemon (evdev→uinput, HDMI-CEC via cec-rs, axum dev endpoints) —
-  covering ownership/borrowing, async/tokio correctness, error design, unsafe,
-  dependency and feature-gate hygiene (musl/no-C/no-TLS, CEC ABI pins), and the
-  rust-quality gates (cargo fmt / clippy / test). Carries the review checklist
-  and severity rubric the rust-developer and rust-reviewer agents share.
+description: >-
+  This skill should be used whenever Claude writes, edits, fixes, reviews, or
+  debugs Rust: any .rs file, Cargo.toml features and dependencies, or a Rust
+  snippet pasted into the chat, such as "what's wrong with this?" or "how do I
+  fix this?". Typical requests: "implement this in Rust", "this tokio handler
+  stalls", "fix the borrow checker error", "make cargo clippy -D warnings pass",
+  "review this error enum / unsafe block", "add an axum endpoint", "bump this
+  crate", or a delegated brief to implement a Rust change and open a PR. Load it
+  first, before answering or touching the code. Covers ownership and borrowing,
+  async/tokio correctness (blocking calls and locks held across .await), error
+  design, unsafe, feature-gate and dependency hygiene (musl/no-C/no-TLS, cec-rs
+  ABI pins), the cargo fmt/clippy/test gates, and the review severity rubric.
+  Not for scripts in other languages that only read Cargo files.
 permalink: tooling/claude-plugins/plugins/rust-quality/skills/rust/skill
 ---
 

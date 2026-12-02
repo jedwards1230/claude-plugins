@@ -76,16 +76,19 @@ discipline, vault hygiene) and never runs plays against live hosts. See
 
 ## `/ansible` skill
 
-A reference skill whose **description is always in context**, carrying a
-one-line hedge about recent `ansible-core` / `ansible-lint` behavior the model's
-training may predate (e.g. the 2.19 "Data Tagging" templating overhaul). Invoke
-`/ansible` to load the fuller body: the recent-release notes plus a durable
-cheatsheet for ansible-lint profiles/`noqa`, idempotency, FQCN/role structure,
-and `ansible-vault`.
+A reference skill carrying the authoring/review doctrine plus recent
+`ansible-core` / `ansible-lint` behavior the model's training may predate (e.g.
+the 2.19 "Data Tagging" templating overhaul). Its **description is written to
+trigger on the work itself** — playbook/role/inventory/vault edits, idempotency
+and lint fixes, reviews, and delegated "write a role and open a PR" briefs — so
+it loads through the Skill tool without anyone typing `/ansible`. The body holds
+the recent-release notes plus a durable cheatsheet for ansible-lint
+profiles/`noqa`, idempotency, FQCN/role structure, and `ansible-vault`.
 
 Keep it current: when a new `ansible-core` minor or `ansible-lint` major lands,
-update the recent-behavior line in the skill `description` and the matching body
-section.
+update the release section in the body (and the release named in the
+`description`). Trigger evals live in `evals/`
+(`claude plugin eval plugins/ansible-quality --ablation none`).
 
 ## Claude Code Web
 

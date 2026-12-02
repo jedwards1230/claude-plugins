@@ -1,7 +1,7 @@
 {
   "name": "agent-ops",
-  "version": "1.6.0",
-  "description": "Task-ownership orchestration — delegate a task (or several) into a hierarchy where one owner agent runs each task end-to-end and orchestrates its own subagents. Ships a premade `owner` agent carrying the owner discipline.",
+  "version": "1.7.0",
+  "description": "Task-ownership orchestration — delegate a task (or several) into a hierarchy where one owner agent runs each task end-to-end and orchestrates its own subagents. Ships a premade `owner` agent carrying the owner discipline, a brief template with a `Skills to load:` line, and a SubagentStart hook that tells built-in subagents (which preload no skills) to load the skills their brief names.",
   "author": {
     "name": "jedwards1230"
   }

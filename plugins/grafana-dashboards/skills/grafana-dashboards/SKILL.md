@@ -1,13 +1,17 @@
 ---
 name: grafana-dashboards
-description: This skill should be used when creating, editing, or managing Grafana
-  dashboards as Kubernetes resources. Trigger phrases include "create dashboard",
-  "add panel", "edit dashboard JSON", "dashboard variable", "template variable", "GrafanaDashboard
-  CRD", "PromQL query for dashboard", "LogQL query for dashboard", "stat panel", "time
-  series panel", "gauge panel", "pie chart", "logs panel", "table panel", "dashboard
-  layout", "dashboard annotation", "ConfigMap dashboard", "dashboard not showing data",
-  "fix dashboard query", "dashboard design". Covers Grafana Operator CRDs, panel types,
-  template variables, and dashboard design best practices.
+description: >-
+  This skill should be used whenever Claude creates, edits, fixes, or reviews a
+  Grafana dashboard: GrafanaDashboard CRs, dashboard JSON in ConfigMaps or
+  files, panels, rows, template variables, annotations, and the PromQL/LogQL
+  queries behind panels. Typical requests: "build a dashboard / board for this
+  service", "add a panel", "this panel shows No data", "add a template
+  variable", "fix the dashboard query", "lay out the dashboard", or a delegated
+  brief to create a dashboard CR and open a PR. Load it first, before answering
+  or editing. Covers Grafana Operator CRDs, panel types (stat, time series,
+  gauge, table, logs, pie), variables, layout, and dashboard design practice.
+  Not for Prometheus alerting or recording rules, or Grafana alert
+  configuration.
 allowed-tools:
 - Read
 - Write

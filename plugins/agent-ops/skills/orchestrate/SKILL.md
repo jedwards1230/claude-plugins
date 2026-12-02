@@ -271,6 +271,28 @@ rules unprompted. Restate the ones that matter for this task, typically:
 - no GUI/browser launches or other intrusions on the user's machine
 - public-repo hygiene when the target repo is public
 
+### Brief template: name the skills to load
+
+Built-in subagents (`general-purpose`, `Explore`, `Plan`, `fork`, `claude`)
+preload **no** skills — only a custom agent's `skills:` frontmatter does that.
+Domain knowledge reaches a built-in subagent only if it calls the Skill tool, so
+every brief to one carries a `Skills to load:` line naming the plugin-qualified
+skills for the work (`none` when nothing applies):
+
+```text
+Task: <one standalone paragraph>
+Skills to load: go-quality:go, git-tooling:ci-watch
+Where: <repo / worktree / branch, absolute paths>
+Constraints: <what not to touch; test/lint commands; never merge>
+Return: <exact shape — PR URL + 5-bullet digest>
+```
+
+Pick skills by the files and verbs in the task (Go code → `go-quality:go`,
+playbooks/roles → `ansible-quality:ansible`, `.tf` → `tofu-quality:tofu`,
+dashboards → `grafana-dashboards:grafana-dashboards`, after opening a PR →
+`git-tooling:ci-watch`). agent-ops ships a `SubagentStart` hook that tells every
+built-in subagent to load the skills on this line before it starts.
+
 ### Verify, don't trust
 
 The dominant real-world failure mode is **silent under-delivery**: an owner
@@ -477,6 +499,7 @@ reconstructed from memory.
 | Specialist as owner        | Spawn the `owner` agent; tell it to read the specialist `.md` and assume it. |
 | Max nesting                | Depth 5, fixed at spawn. Keep it 1–2; prefer breadth.              |
 | Context down               | Pack: task, pointers, prior findings, constraints, return shape — via a brief file for anything big. |
+| Skills for built-in agents | Every brief carries `Skills to load: <plugin:skill, …>` — built-in subagents preload none. |
 | Returns up                 | Digest with PR URLs — synthesize at each level; verify independently before relaying "done". |
 | Dead/idle agent            | Resume with a message or re-spawn on the same brief; act on failure notifications immediately. |
 | Sub-worker model           | Pin `model: sonnet` (etc.) on cheaper explore/implement steps.     |

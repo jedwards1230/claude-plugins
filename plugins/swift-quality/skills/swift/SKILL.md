@@ -1,14 +1,18 @@
 ---
 name: swift
-description: This skill should be used when writing or reviewing Swift —
-  archetypally a SwiftUI iOS client app for an agent/daemon protocol (an Xcode
-  app target plus local SPM packages, Swift 6 language mode) — covering strict
-  concurrency (actors, Sendable, @MainActor, structured tasks), optionals and
-  error design, SwiftUI state ownership, retain-cycle and continuation
-  correctness, availability when deploying back while using newer SDK APIs,
-  and the swift-quality gates (config-gated format, SwiftLint, per-package
-  swift test). Carries the review checklist and severity rubric the
-  swift-developer and swift-reviewer agents share.
+description: >-
+  This skill should be used whenever Claude writes, edits, fixes, reviews, or
+  debugs Swift: any .swift file, Package.swift / SPM package, Xcode app target,
+  or SwiftUI view or view model, including a Swift snippet pasted into the chat,
+  such as "what's wrong with this?" or "how do I fix this?". Typical requests:
+  "fix this actor isolation / Sendable error", "this continuation hangs", "add a
+  SwiftUI view", "migrate to Swift 6 mode", "make SwiftLint / swift test pass",
+  "review this Swift diff", or a delegated brief to implement an iOS or macOS
+  change and open a PR. Load it first, before answering or editing. Covers
+  strict concurrency (actors, Sendable, @MainActor, structured tasks), optionals
+  and error design, SwiftUI state ownership, retain cycles and continuation
+  correctness, availability, the SwiftLint / swift test / xcodebuild gates, and
+  the review severity rubric. Not for Kotlin, Compose, or other mobile stacks.
 permalink: tooling/claude-plugins/plugins/swift-quality/skills/swift/skill
 ---
 

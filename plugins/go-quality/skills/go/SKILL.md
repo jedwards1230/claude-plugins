@@ -1,12 +1,19 @@
 ---
 name: go
-description: This skill should be used when writing or reviewing Go services —
-  MCP servers, htmx/template dashboards in internal/mcp/, and pgx/Postgres
-  backends — covering idiomatic Go, error wrapping, context propagation,
-  pgx/Postgres and concurrency correctness, additive schema migrations,
-  table-driven tests, and the go-quality gates (go vet / go test /
-  golangci-lint). Carries the review checklist and severity rubric the
-  go-developer and go-reviewer agents share.
+description: >-
+  This skill should be used whenever Claude writes, edits, fixes, reviews, or
+  debugs Go code: any .go file, go.mod/go.sum, or Go test, including a Go
+  snippet pasted into the chat, such as "what's wrong with this?" or "how do I
+  fix this?". Typical requests: "implement this endpoint", "fix this handler",
+  "why does this goroutine race", "fix the error wrapping", "review this Go diff
+  before I merge", "make golangci-lint / go vet / go test pass", "bump the
+  module", or a delegated brief to implement a Go change and open a PR. Load it
+  first, before answering or touching the code. Covers idiomatic Go, error
+  wrapping (%w, errors.Is/As), context propagation, goroutine/channel/mutex
+  correctness, pgx/Postgres queries and additive migrations, MCP servers and
+  htmx/template dashboards, table-driven tests, and the review checklist and
+  severity rubric. Not for files that only build or ship Go (Dockerfiles, CI
+  YAML).
 permalink: tooling/claude-plugins/plugins/go-quality/skills/go/skill
 ---
 

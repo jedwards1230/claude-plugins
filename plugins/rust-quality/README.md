@@ -5,6 +5,17 @@ TaskCompleted/TeammateIdle run `cargo clippy --all-targets -- -D warnings`,
 `cargo test --all-targets`, and `cargo audit` (when installed) against crates
 owning the files modified on the current branch. A failure blocks (exit 2).
 
+## The `rust` skill and its trigger evals
+
+The `rust` skill's `description` is written to trigger on the work itself —
+writing, fixing, reviewing, or debugging `.rs` code, making the quality gates
+pass, and delegated "implement X and open a PR" briefs — so the Skill tool loads
+it for built-in subagents and the main session, not only for the
+`rust-developer` / `rust-reviewer` agents that preload it. Trigger evals live in
+`evals/`: three natural-phrasing positives, one subagent-brief positive, and one
+near-miss negative. Run them with
+`claude plugin eval plugins/rust-quality --ablation none --runs 2`.
+
 ## A missing system library is skipped, not failed
 
 A crate whose dependency graph resolves a `-sys` crate needs the matching system

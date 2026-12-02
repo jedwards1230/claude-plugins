@@ -1,8 +1,8 @@
 # agent-ops
 
 Subagent **fan-out discipline** — the decision aid you consult right before
-delegating to agents and nesting them. It ships one skill, `orchestrate`, and
-one premade agent, `owner`.
+delegating to agents and nesting them. It ships one skill, `orchestrate`, one
+premade agent, `owner`, and one `SubagentStart` hook.
 
 ## What it does
 
@@ -22,6 +22,9 @@ subagents with the plain Agent tool (not the Workflow tool, not agent teams):
   spawn prompt, via a shared **brief file** for anything big.
 - **Parallel safety**: disjoint write scopes between owners, shared contracts at
   boundaries, one global consistency check before fanout PRs.
+- **Skills to load**: built-in subagents preload no skills, so every brief
+  carries a `Skills to load:` line naming the plugin-qualified skills for the
+  work (template in the skill).
 - **fork vs fresh**: when to hand a child your full context (`fork`) vs. a clean
   brief.
 - **Returns on the way up**: a mandatory final digest (PR URLs included),
@@ -39,6 +42,18 @@ sustained multi-session collaboration use agent teams.
 | Skill | When to Use | What It Covers |
 |-------|------------|----------------|
 | `orchestrate` | About to fan out / nest subagents | Readiness gate, delegate-or-not, depth/breadth, brief files, context-packing, fork-vs-fresh, opt-in integration-branch flow, return contracts, recovery, patterns, gotchas |
+
+## Hooks
+
+| Event | Matcher | What it does |
+|-------|---------|--------------|
+| `SubagentStart` | `^(general-purpose\|Explore\|Plan\|fork\|claude)$` | Injects `additionalContext` into built-in subagents only: "Built-in subagents preload no skills. Load every skill named in your brief's `Skills to load:` line with the Skill tool before starting; if there is none, check the available skills and load the ones that match your task." Custom and plugin agents (which can preload skills via `skills:` frontmatter) are skipped. Script: `scripts/subagent-skills-reminder.sh`; test: `tests/subagent-skills-reminder.test.sh`. |
+
+Verified empirically (Claude Code 2.1.332): the hook fires for
+`general-purpose`, `Explore`, and `fork` spawns; its stdin carries
+`session_id`, `transcript_path` (the parent's), `cwd`, `scratchpad_dir`,
+`prompt_id`, `agent_id`, `agent_type`, and `hook_event_name` — no prompt text —
+and the context lands in the subagent's transcript as a system reminder.
 
 ## Agents
 

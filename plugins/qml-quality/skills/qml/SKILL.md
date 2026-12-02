@@ -1,12 +1,18 @@
 ---
 name: qml
-description: This skill should be used when writing or reviewing QML / Qt Quick
-  UIs — a Quickshell TV/couch shell on Hyprland, or general Qt Quick views —
-  covering idiomatic declarative bindings, FocusScope/keyboard navigation for a
-  TV/gamepad shell, the parse-passes-but-fails-to-load class of bug, binding
-  loops, Loader/Repeater lifecycle, same-module qmldir imports, and the
-  qml-quality gates (qmlformat / qmllint). Carries the review checklist and
-  severity rubric the qml-developer and qml-reviewer agents share.
+description: >-
+  This skill should be used whenever Claude writes, edits, fixes, reviews, or
+  debugs QML / Qt Quick: any .qml file, qmldir module, Quickshell shell, or Qt
+  Quick view or component, including a QML snippet pasted into the chat, such as
+  "what's wrong with this?" or "how do I fix this?". Typical requests: "build a
+  QML component", "the window is blank / the component will not load", "binding
+  loop detected", "add keyboard or gamepad focus navigation", "fix the Loader /
+  Repeater", "make qmlformat / qmllint pass", "review this QML", or a delegated
+  brief to build a component and open a PR. Load it first, before answering or
+  editing. Covers declarative bindings, FocusScope and TV/gamepad navigation,
+  the parses-but-fails-to-load bug class, binding loops, Loader/Repeater
+  lifecycle, same-module qmldir imports, the qmlformat/qmllint gates, and the
+  review severity rubric. Not for React, HTML, or other non-QML UI.
 permalink: tooling/claude-plugins/plugins/qml-quality/skills/qml/skill
 ---
 

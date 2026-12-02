@@ -106,6 +106,14 @@ The dashboard-reviewer agent will check:
 - Color semantics and accessibility
 - Design principle adherence
 
+### Skill triggering and evals
+
+The skill's `description` triggers on dashboard work — GrafanaDashboard CRs,
+dashboard JSON, panels, template variables, panel queries that show "No data",
+and delegated "create a dashboard and open a PR" briefs — and steers away from
+Prometheus alerting/recording rules. Trigger evals live in `evals/`; run them
+with `claude plugin eval plugins/grafana-dashboards --ablation none --runs 2`.
+
 ## Design Principles
 
 The plugin enforces industry best practices:

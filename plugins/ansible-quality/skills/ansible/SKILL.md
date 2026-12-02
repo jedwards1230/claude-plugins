@@ -1,14 +1,20 @@
 ---
 name: ansible
-description: This skill should be used when writing or reviewing Ansible
-  playbooks, roles, tasks, handlers, vars, inventory, or vault files — carrying
-  both the authoring/review doctrine (idempotency culture, FQCN, handler wiring,
-  check-mode safety, secret handling, the run-nothing-against-live-hosts safety
-  rule, environment gotchas, and the severity rubric shared by the
-  ansible-developer and ansible-reviewer agents) and a recent ansible-core /
-  ansible-lint release reference. Reach for it to reason about ansible-lint
-  rules/profiles, whether a task is idempotent, no_log/vault secret handling, or
-  which ansible-core release introduced a behavior.
+description: >-
+  This skill should be used whenever Claude writes, edits, fixes, reviews, or
+  debugs Ansible: playbooks, roles, tasks/handlers/defaults/vars YAML,
+  inventory, group_vars/host_vars, or vault files, including a task snippet
+  pasted into the chat, such as "what's wrong with this?" or "how do I fix
+  this?". Typical requests: "write a role", "add a task", "this reports changed
+  on every run", "make it idempotent", "fix the ansible-lint findings", "make
+  --syntax-check pass", "FQCN this playbook", "review this role before I run it
+  against prod", or a delegated brief to implement a role and open a PR. Load it
+  first, before answering or editing. Covers idempotency, FQCN modules, handler
+  wiring, check-mode safety, no_log/vault secret handling, the
+  never-run-against-live-hosts rule, ansible-lint rules and profiles, recent
+  ansible-core/ansible-lint releases (2.19 Data Tagging), and the review
+  severity rubric. Not for cloud-init, plain shell provisioning, or Kubernetes
+  manifests.
 permalink: tooling/claude-plugins/plugins/ansible-quality/skills/ansible/skill
 ---
 

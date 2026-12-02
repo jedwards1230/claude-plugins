@@ -7,6 +7,17 @@ owning the files modified on the current branch. A failure blocks (exit 2).
 Ships a `swift` skill (idioms + shared review checklist/severity rubric) and
 `swift-developer` / `swift-reviewer` agents that preload it.
 
+## The `swift` skill and its trigger evals
+
+The `swift` skill's `description` is written to trigger on the work itself —
+writing, fixing, reviewing, or debugging `.swift` code, making the quality gates
+pass, and delegated "implement X and open a PR" briefs — so the Skill tool loads
+it for built-in subagents and the main session, not only for the
+`swift-developer` / `swift-reviewer` agents that preload it. Trigger evals live in
+`evals/`: three natural-phrasing positives, one subagent-brief positive, and one
+near-miss negative. Run them with
+`claude plugin eval plugins/swift-quality --ablation none --runs 2`.
+
 ## Gate design (what runs, what deliberately doesn't)
 
 Swift has no single canonical formatter/linter, so the hooks mirror what the

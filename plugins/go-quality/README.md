@@ -5,6 +5,17 @@ TaskCompleted/TeammateIdle run `go vet ./...`, `go test ./...`, and
 `golangci-lint run` against modules owning the files modified on the current
 branch. A failure blocks (exit 2).
 
+## The `go` skill and its trigger evals
+
+The `go` skill's `description` is written to trigger on the work itself —
+writing, fixing, reviewing, or debugging `.go` code, making the quality gates
+pass, and delegated "implement X and open a PR" briefs — so the Skill tool loads
+it for built-in subagents and the main session, not only for the
+`go-developer` / `go-reviewer` agents that preload it. Trigger evals live in
+`evals/`: three natural-phrasing positives, one subagent-brief positive, and one
+near-miss negative. Run them with
+`claude plugin eval plugins/go-quality --ablation none --runs 2`.
+
 ## Bounded check output
 
 On a check failure, the full tool output is written to a log file and only the
