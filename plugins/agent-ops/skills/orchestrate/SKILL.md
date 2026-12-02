@@ -276,8 +276,9 @@ rules unprompted. Restate the ones that matter for this task, typically:
 Built-in subagents (`general-purpose`, `Explore`, `Plan`, `fork`, `claude`)
 preload **no** skills — only a custom agent's `skills:` frontmatter does that.
 Domain knowledge reaches a built-in subagent only if it calls the Skill tool, so
-every brief to one carries a `Skills to load:` line naming the plugin-qualified
-skills for the work (`none` when nothing applies):
+every brief to one carries a `Skills to load:` line. Named skills are loaded
+exactly; `none` (or no line) means the subagent checks the available skills and
+loads any that match:
 
 ```text
 Task: <one standalone paragraph>
@@ -290,8 +291,8 @@ Return: <exact shape — PR URL + 5-bullet digest>
 Pick skills by the files and verbs in the task (Go code → `go-quality:go`,
 playbooks/roles → `ansible-quality:ansible`, `.tf` → `tofu-quality:tofu`,
 dashboards → `grafana-dashboards:grafana-dashboards`, after opening a PR →
-`git-tooling:ci-watch`). agent-ops ships a `SubagentStart` hook that tells every
-built-in subagent to load the skills on this line before it starts.
+`git-tooling:ci-watch`). agent-ops ships a `SubagentStart` hook that injects this
+same contract into every built-in subagent before it starts.
 
 ### Verify, don't trust
 

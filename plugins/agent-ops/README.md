@@ -47,7 +47,7 @@ sustained multi-session collaboration use agent teams.
 
 | Event | Matcher | What it does |
 |-------|---------|--------------|
-| `SubagentStart` | `^(general-purpose\|Explore\|Plan\|fork\|claude)$` | Injects `additionalContext` into built-in subagents only: "Built-in subagents preload no skills. Load every skill named in your brief's `Skills to load:` line with the Skill tool before starting; if there is none, check the available skills and load the ones that match your task." Custom and plugin agents (which can preload skills via `skills:` frontmatter) are skipped. Script: `scripts/subagent-skills-reminder.sh`; test: `tests/subagent-skills-reminder.test.sh`. |
+| `SubagentStart` | `^(general-purpose\|Explore\|Plan\|fork\|claude)$` | Injects `additionalContext` into built-in subagents only: "Built-in subagents preload no skills. If your brief's `Skills to load:` line names skills, load exactly those with the Skill tool before starting. If it reads `none` or is missing, check the available skills and load any that match your task." Custom and plugin agents (which can preload skills via `skills:` frontmatter) are skipped. Script: `scripts/subagent-skills-reminder.sh`; test: `tests/subagent-skills-reminder.test.sh`. |
 
 Verified empirically (Claude Code 2.1.332): the hook fires for
 `general-purpose`, `Explore`, and `fork` spawns; its stdin carries

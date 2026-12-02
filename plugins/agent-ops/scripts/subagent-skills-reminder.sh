@@ -18,7 +18,7 @@ cat <<'JSON'
 {
   "hookSpecificOutput": {
     "hookEventName": "SubagentStart",
-    "additionalContext": "Built-in subagents preload no skills. Load every skill named in your brief's `Skills to load:` line with the Skill tool before starting; if there is none, check the available skills and load the ones that match your task."
+    "additionalContext": "Built-in subagents preload no skills. If your brief's `Skills to load:` line names skills, load exactly those with the Skill tool before starting. If it reads `none` or is missing, check the available skills and load any that match your task."
   }
 }
 JSON

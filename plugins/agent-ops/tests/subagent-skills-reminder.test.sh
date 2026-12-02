@@ -18,6 +18,7 @@ check() { # name expected-substring-or-EMPTY input
 for t in general-purpose Explore Plan fork claude; do
   check "injects for $t" 'Skills to load:' "{\"hook_event_name\":\"SubagentStart\",\"agent_id\":\"a1\",\"agent_type\":\"$t\"}"
 done
+check "states the none/missing contract" 'or is missing, check the available skills' '{"agent_type":"general-purpose"}'
 check "event name set" '"hookEventName": "SubagentStart"' '{"agent_type":"Explore"}'
 check "skips plugin agent" EMPTY '{"agent_type":"go-quality:go-developer"}'
 check "skips custom agent" EMPTY '{"agent_type":"security-reviewer"}'
