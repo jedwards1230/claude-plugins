@@ -291,8 +291,10 @@ Return: <exact shape — PR URL + 5-bullet digest>
 Pick skills by the files and verbs in the task (Go code → `go-quality:go`,
 playbooks/roles → `ansible-quality:ansible`, `.tf` → `tofu-quality:tofu`,
 dashboards → `grafana-dashboards:grafana-dashboards`, after opening a PR →
-`git-tooling:ci-watch`). agent-ops ships a `SubagentStart` hook that injects this
-same contract into every built-in subagent before it starts.
+`git-tooling:ci-watch`). The receiving side of the contract belongs in the user
+`CLAUDE.md` (a line like "if your brief has a `Skills to load:` line, load those
+skills first"): `general-purpose` and `fork` subagents read it, while `Explore`
+and `Plan` skip CLAUDE.md, so name skills explicitly for those.
 
 ### Verify, don't trust
 
