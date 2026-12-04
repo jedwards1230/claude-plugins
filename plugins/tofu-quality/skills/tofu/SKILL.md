@@ -1,13 +1,19 @@
 ---
 name: tofu
-description: This skill should be used when writing or reviewing OpenTofu or
-  Terraform configs, modules, providers, lockfiles, or state backends — carrying
-  both the authoring/review doctrine (module structure, provider/version
-  pinning, for_each-over-count, moved-blocks over destructive renames, secret
-  and state safety, the never-apply-to-live-infra rule, and the severity rubric
-  shared by the tofu-developer and tofu-reviewer agents) and a recent OpenTofu
-  release reference. Reach for it to reason about state-affecting diffs, secret
-  leakage in outputs, or which tofu version introduced a feature.
+description: >-
+  This skill should be used whenever Claude writes, edits, fixes, reviews, or
+  debugs OpenTofu or Terraform: .tf/.tf.json/.tfvars files, modules, providers,
+  .terraform.lock.hcl, backends, or state, including an HCL snippet pasted into
+  the chat, such as "what's wrong with this?" or "how do I fix this?". Typical
+  requests: "write a module", "add a resource", "rename this without destroying
+  it", "will this plan replace anything", "fix tofu validate", "pin the provider
+  versions", "convert count to for_each", "review this before I apply", or a
+  delegated brief to scaffold a module and open a PR. Load it first, before
+  answering or editing. Covers module structure, version pinning, for_each over
+  count, moved blocks over destructive renames, sensitive outputs and state
+  safety, the never-apply-to-live-infra rule, recent OpenTofu releases
+  (v1.10-v1.12), and the review severity rubric. Not for Pulumi, CloudFormation,
+  CDK, or Helm.
 permalink: tooling/claude-plugins/plugins/tofu-quality/skills/tofu/skill
 ---
 

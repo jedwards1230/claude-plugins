@@ -154,7 +154,11 @@ Activates on prompts like:
 > Are the checks green yet?
 > Tell me when CI passes
 > Follow the build for PR #48
+> Keep an eye on PR #212 and tell me if anything goes red
+> Push the fix, then stay on the PR until CI is green
 ```
+
+It also activates proactively right after `gh pr create` or a push to a branch with an open PR, and steers away from writing CI workflow files. Trigger evals for it live in `evals/` (`claude plugin eval plugins/git-tooling --ablation none --runs 2`).
 
 Internally invokes the `Monitor` tool with `scripts/ci-watch.py`. The script polls open-PR status every 30s (60s once all PRs are ready), emits one notification per state transition, and exits when every watched PR is merged or closed. Use `TaskStop` to cancel early.
 

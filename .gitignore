@@ -16,3 +16,6 @@ Thumbs.db
 __pycache__/
 *.pyc
 
+
+# Plugin eval results
+plugins/*/evals/results/

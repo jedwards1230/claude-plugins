@@ -46,16 +46,19 @@ only formats HCL native syntax.
 
 ## `/tofu` skill
 
-A `tofu` skill ships a recent-release reference. Its **description is always in
-context**, so a one-line summary of the three latest OpenTofu minor releases
-(v1.10–v1.12) rides along in every session — a hedge against the model's
-training cutoff predating those releases (e.g. not knowing 1.12 records
-all-platform lockfile checksums). Invoke `/tofu` to load the fuller body:
-a sentence or two per release plus deprecation and compatibility one-liners,
-with a pointer to <https://github.com/opentofu/opentofu/releases> for detail.
+A `tofu` skill carries the authoring/review doctrine plus a recent-release
+reference. Its **description is written to trigger on the work itself** —
+`.tf`/`.tfvars`/lockfile/state edits, reviews, `tofu validate` fixes, renames,
+and delegated "scaffold a module and open a PR" briefs — so it loads through the
+Skill tool without anyone typing `/tofu`. The body holds a sentence or two per
+recent OpenTofu minor (v1.10–v1.12) plus deprecation and compatibility
+one-liners, with a pointer to <https://github.com/opentofu/opentofu/releases>
+for detail — a hedge against the model's training cutoff predating those
+releases.
 
-Keep it current: when a new OpenTofu minor lands, update the three release lines
-in the skill `description` and the matching body section.
+Keep it current: when a new OpenTofu minor lands, update the release section in
+the body and the version range named in the `description`. Trigger evals live in
+`evals/` (`claude plugin eval plugins/tofu-quality --ablation none`).
 
 ## Claude Code Web
 

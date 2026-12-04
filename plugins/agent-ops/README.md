@@ -22,6 +22,9 @@ subagents with the plain Agent tool (not the Workflow tool, not agent teams):
   spawn prompt, via a shared **brief file** for anything big.
 - **Parallel safety**: disjoint write scopes between owners, shared contracts at
   boundaries, one global consistency check before fanout PRs.
+- **Skills to load**: built-in subagents preload no skills, so every brief
+  carries a `Skills to load:` line naming the plugin-qualified skills for the
+  work (template in the skill).
 - **fork vs fresh**: when to hand a child your full context (`fork`) vs. a clean
   brief.
 - **Returns on the way up**: a mandatory final digest (PR URLs included),

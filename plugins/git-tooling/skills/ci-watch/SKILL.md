@@ -1,15 +1,16 @@
 ---
 name: ci-watch
-description: This skill should be used proactively after opening a PR (`gh pr
-  create`) or pushing to a branch with an open PR, and whenever the user asks to
-  "watch CI", "are the checks green yet", "monitor PR checks", "tell me when CI
-  passes", "follow the build", "wait for CI", "ping me when checks finish", "is
-  CI passing", "watch the PR", "watch until merged", or any request to keep an
-  eye on GitHub PR status without manual polling. Works for a single PR in the
-  current repo or many PRs across many repos in one call. Invokes the Monitor
-  tool with ci-watch.py to stream CI pass/fail/pending, review status, and merge
-  transitions as notifications, stopping only when every watched PR is merged or
-  closed.
+description: >-
+  This skill should be used whenever a GitHub PR's checks need following:
+  proactively right after Claude opens a PR (`gh pr create`) or pushes to a
+  branch with an open PR, and whenever the user or a brief asks to "watch CI",
+  "keep an eye on the PR", "tell me when the checks pass or go red", "did the
+  build pass yet", "is CI green", "wait for CI", "track these PRs", "stay on the
+  PR until it is green", or "watch until merged". Works for one PR in the
+  current repo or many PRs across repos in one call. Runs ci-watch.py under the
+  Monitor tool to stream pass/fail/pending, review, and merge transitions as
+  notifications instead of polling, stopping when every watched PR is merged or
+  closed. Not for writing or editing CI workflow files.
 allowed-tools:
 - Bash(python3:*)
 - Bash(gh repo view:*)
