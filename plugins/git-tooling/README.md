@@ -172,7 +172,11 @@ Activates on prompts like:
 > Wait for tag v1.4.0 to publish
 > Watch for the new ghcr image
 > Did the chart push to ghcr?
+> Is the build for the tag done, and are the release notes up?
+> Merge PR #212, then confirm the release and image went out
 ```
+
+Trigger evals for it are the `release-watch-*` cases in `evals/` (`claude plugin eval plugins/git-tooling --ablation none --runs 2 --case 'release-watch-*'`).
 
 Internally invokes the `Monitor` tool with `scripts/release-watch.py`. Argument forms mix freely in one call:
 

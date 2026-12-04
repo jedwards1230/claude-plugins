@@ -51,6 +51,10 @@ sustained multi-session collaboration use agent teams.
 
 ### Triggers
 
-"orchestrate this", "fan out agents", "use subagents", "spawn agents in
-parallel", "delegate this", "how should I split this work", "run a few agents on
-this", "coordinate subagents", "nest agents".
+The skill description is written to trigger on the work itself, not only on
+command phrases: the same change across several repos, a codebase-wide
+migration, a batch of independent tasks, work to split among parallel workers,
+a multi-part delegated brief, or a request for one shared branch and a single
+PR at the end. Explicit phrases ("orchestrate this", "fan out agents",
+"integration branch") still work. Trigger evals live in `evals/`
+(`claude plugin eval plugins/agent-ops --ablation none --runs 2`).

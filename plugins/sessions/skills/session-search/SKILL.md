@@ -1,6 +1,18 @@
 ---
 name: session-search
-description: Use when the user asks to search, scan, review, or summarize their PAST Claude Code sessions/transcripts/chat history — e.g. "find sessions where I asked X", "what did I ask about Y", "go through my claude session history", "summarize the last N days", "which sessions used agent Z", "what commands did we run". Operates on the ~/.claude/projects JSONL transcripts. Triggers on "claude sessions", "session history", "past transcripts", "go through my sessions", "previous conversations".
+description: >-
+  This skill should be used when an answer depends on what happened in earlier
+  Claude Code conversations rather than the current one: recalling how a past
+  problem was debugged or fixed, finding the conversation where a decision was
+  reached and the reasoning behind it, listing what the user asked about on a
+  given day or over a period, or tallying the tools, agents and shell commands
+  used over time. It fits casual recall about earlier work ("we solved this
+  before, what did we do?", "what was I working on last week?") as well as a
+  delegated brief to search the conversation logs read-only and report a digest.
+  It operates on the ~/.claude/projects JSONL transcripts through the `sessions`
+  CLI, across every project on the machine, instead of hand-rolled jq or grep.
+  Not for writing jq, grep or scripts against an application's own log files or
+  other data unrelated to past Claude conversations.
 ---
 
 # Session Search

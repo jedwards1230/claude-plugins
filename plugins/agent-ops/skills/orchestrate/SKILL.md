@@ -1,85 +1,20 @@
 ---
 name: orchestrate
 description: >-
-  Delegate a task — or several — into an ownership hierarchy of agents. The
-  decision isn't whether to delegate but how to shape the tree: one task → spawn
-  ONE owner agent that runs it end-to-end and
-  orchestrates its own subagents below it (explore → implement → verify). Many
-  tasks → spawn one owner per task, in parallel, each managing its own subtree.
-  Agents nest up to 5 levels deep. This is ad-hoc delegation via the built-in
-  Agent tool — not the Workflow tool's deterministic loops, not agent teams'
-  cross-talk. Triggers: "orchestrate this", "orchestrate
-  these tasks", "fan out agents", "use subagents", "spawn agents in parallel",
-  "delegate this", "run agents on this", "coordinate subagents", "nest agents".
-  Also carries an OPT-IN integration-branch topology — many agent PRs built up
-  into one branch so the human reviews and merges exactly one thing — requested
-  with: "use an integration branch", "integration branch", "use a staging
-  branch", "bundle these into one PR", "one PR at the end", "I'll review one PR",
-  "merge them into one branch for review".
-
-
-  <example>
-
-  Context: A single substantial task the user wants delegated.
-
-  user: "Orchestrate this: add the new metrics endpoint and wire it into the dashboard."
-
-  assistant: "Spawning one owner agent (the plugin's `owner` type) that owns the
-  whole task. It'll orchestrate its own subagents — one to explore the existing
-  endpoints, one to implement, one to verify — and hand me back the result."
-
-  <commentary>
-
-  One task → one owner at depth 1, who re-delegates downward. The owner owns the
-  outcome; I own the owner.
-
-  </commentary>
-
-  </example>
-
-
-  <example>
-
-  Context: Several independent tasks to run at once.
-
-  user: "Orchestrate these four: bump the chart, fix the flaky test, write the
-  changelog, and audit the auth flow."
-
-  assistant: "Four owner agents in parallel, one per task. Each owns its task and
-  spawns whatever subagents it needs underneath. I collect four digests."
-
-  <commentary>
-
-  N tasks → N owners at depth 1, each managing its own subtree independently.
-
-  </commentary>
-
-  </example>
-
-
-  <example>
-
-  Context: The user explicitly asks for the integration-branch topology.
-
-  user: "Orchestrate these six issues, but use an integration branch — I only want
-  to review one PR."
-
-  assistant: "Integration-branch flow, then. I'll cut `integration/<scope>` off the
-  default branch, open the draft tracking PR up front so you can watch the
-  checklist fill in, land the shared schema change, then fan out owners on
-  disjoint file scopes — each PR based on the integration branch, not the default
-  branch. I merge those as they go green; you review and merge the one tracking PR
-  at the end."
-
-  <commentary>
-
-  Opt-in topology — I use it because the user asked, not because the work looked
-  big. Without that ask, each task would get its own PR straight to the default
-  branch.
-
-  </commentary>
-
-  </example>
+  This skill should be used whenever a request is more work than one agent
+  should grind through serially: the same change rolled out across several
+  repos, a migration or refactor across a whole codebase or monorepo, a batch of
+  independent issues or tasks, work the user wants divided among parallel
+  workers who report back, or a delegated brief that touches several areas at
+  once (code, docs, tests) and ends in a PR. Load it first, before reading any
+  files or planning the split: it decides how the work is divided, with one
+  owner agent per task, each running its own explore, implement and verify
+  subagents, nested up to 5 levels via the built-in Agent tool (not the Workflow
+  tool or agent teams). It also covers the opt-in integration-branch flow, where
+  several agent PRs land on one shared branch so the human reviews and merges a
+  single PR. Short triggers: "orchestrate this", "fan out agents", "integration
+  branch". Not for a small, self-contained edit such as a single-file fix that
+  the session can just make.
 argument-hint: "[--model opus|sonnet|haiku] <task, or several>"
 ---
 

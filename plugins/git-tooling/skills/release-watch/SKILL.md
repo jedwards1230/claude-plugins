@@ -1,18 +1,20 @@
 ---
 name: release-watch
-description: This skill should be used proactively after a PR merges to the
-  default branch (where ci-watch stops), and whenever the user asks to "watch
-  the release", "did the release publish", "is the release out yet", "watch
-  release.yml", "wait for the tag", "tell me when the GitHub Release is up",
-  "watch for the new image", "did the container/chart push", "is the GHCR
-  package updated", "wait for the new version on ghcr", or any request to follow
-  a release through to publication without manual polling. Covers BOTH the
-  GitHub repo release (release workflow run + git tag + GitHub Release) and GHCR
-  container/chart package publishes (a new image version at ghcr.io). Works for
-  one repo, one package, or many of each across owners in a single call.
-  Invokes the Monitor tool with release-watch.py to stream publish/fail/pending
-  transitions as notifications, stopping when every watched target is published
-  or the release workflow concludes.
+description: >-
+  This skill should be used whenever a task ends in confirming that a release
+  actually shipped, even when merging a PR or pushing a tag is the main step:
+  checking that the release workflow run finished, that the version tag and
+  GitHub Release (with its notes) exist, and that a new container image or Helm
+  chart version is published and pullable from GHCR. Typical asks are whether a
+  release, a tag's build or an image push is done yet, a request to be told when
+  a new version lands, or a delegated brief to merge a PR and then verify the
+  resulting tag, release and image. Load it before starting such a task, and
+  proactively right after any merge to the default branch, where ci-watch stops.
+  It streams publish and failure transitions through the Monitor tool instead of
+  polling by hand for one or many repos. Short triggers: "watch the release",
+  "is the release out yet", "wait for the new image on ghcr". Not for writing
+  release notes or changelogs, nor for watching CI checks on an open PR (that is
+  ci-watch).
 allowed-tools:
 - Bash(python3:*)
 - Bash(gh repo view:*)

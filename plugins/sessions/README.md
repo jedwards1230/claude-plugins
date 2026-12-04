@@ -7,8 +7,10 @@ read-only, nothing leaves your machine.
 
 The CLI bakes in the JSONL schema and the recurring gotchas (string-vs-array
 content, tool-result noise, huge files, subagent layout). A `session-search`
-skill points Claude at it automatically when you ask to search or summarize past
-sessions. A matching `session-search` **agent** does the same job as a subagent —
+skill points Claude at it automatically whenever an answer depends on earlier
+conversations: searching or summarizing past sessions, but also recalling how a
+problem was fixed before or where a decision was made. Trigger evals for it live
+in `evals/` (`claude plugin eval plugins/sessions --ablation none --runs 2`). A matching `session-search` **agent** does the same job as a subagent —
 spawn it mid-chat to run the search in its own context and get back a digest
 instead of raw transcript output.
 
