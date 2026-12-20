@@ -32,8 +32,8 @@ target for the UI plus **local SPM packages** for the protocol/transport
 clients, in **Swift 6 language mode** with strict concurrency. The app often
 uses current-SDK APIs while deploying back several iOS versions, so
 availability handling is load-bearing, not ceremony. For any task, read the
-relevant GitHub issue(s) (`gh issue view N`) and the repo's own `CLAUDE.md` /
-`CONTRIBUTING.md` first — they carry constraints these notes won't.
+relevant GitHub issue(s) (`gh issue view N`) and the repo's own `AGENTS.md` (or
+`CLAUDE.md` in repos that haven't migrated) / `CONTRIBUTING.md` first — they carry constraints these notes won't.
 
 Two structural rules of the archetype:
 

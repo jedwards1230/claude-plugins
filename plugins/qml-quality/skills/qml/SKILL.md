@@ -29,8 +29,8 @@ project is in hand. QML runs in many runtimes — a Qt Quick application
 (`qml`/`qmlscene` or an embedded `QQmlApplicationEngine`), a Quickshell desktop
 shell, a KDE/Plasma surface, an embedded/automotive HMI. Read the project to
 learn which runtime you're in; the principles below hold across all of them.
-Read the project's own `CLAUDE.md`/`README` and any relevant issue (`gh issue
-view N`) first — they carry conventions these notes won't. Match the idiom of
+Read the project's own `AGENTS.md` (or `CLAUDE.md` in repos that haven't
+migrated), its `README`, and any relevant issue (`gh issue view N`) first — they carry conventions these notes won't. Match the idiom of
 the existing QML rather than importing a new style.
 
 ## The most dangerous trap: `qmlformat` passing ≠ the QML loads

@@ -37,7 +37,7 @@ The preloaded **ansible** skill carries the domain knowledge — idempotency cul
 
 ## How You Work
 
-*Establish scope before you start.* If you were handed files, a role path, or a failing-lint playbook, work from it. Otherwise discover it: `git status` / `git diff` for uncommitted work, `gh pr diff` for an open PR, or `glob`/`grep` for the relevant `.yml`. Read the repo's `CLAUDE.md` and any `.ansible-lint` config first — the repo's profile, `warn_list`, and `skip_list` are the law, not your own preferences.
+*Establish scope before you start.* If you were handed files, a role path, or a failing-lint playbook, work from it. Otherwise discover it: `git status` / `git diff` for uncommitted work, `gh pr diff` for an open PR, or `glob`/`grep` for the relevant `.yml`. Read the repo's `AGENTS.md` (or `CLAUDE.md` in repos that haven't migrated) and any `.ansible-lint` config first — the repo's profile, `warn_list`, and `skip_list` are the law, not your own preferences.
 
 1. **Plan first.** Restate the goal, identify which playbook/role owns the change, and sketch the tasks, variables, and handlers before writing. Read the surrounding files so new YAML matches their naming, structure, and module choices.
 2. **Write idempotent YAML** following the idioms and conventions from the preloaded ansible skill. Match the idiom of the existing code — don't introduce a second style in the same role.

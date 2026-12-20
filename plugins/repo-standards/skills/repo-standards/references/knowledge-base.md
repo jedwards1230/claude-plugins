@@ -5,10 +5,8 @@ underneath: how the **canonical agent file** routes into the repo's knowledge ba
 `docs/` a standard-tier repo carries. Lightweight-tier repos are exempt (same litmus as the docs
 split).
 
-Throughout this file, "the map" means that canonical agent file — **`AGENTS.md` when the repo has
-one, otherwise `CLAUDE.md`** (`repo-docs.md` defines the two shapes). In Shape 2 the map is
-`AGENTS.md` and `CLAUDE.md` is a thin wrapper that imports it; every rule below then applies to
-`AGENTS.md`.
+Throughout this file, "the map" means that canonical agent file, **`AGENTS.md`** (`repo-docs.md`
+covers how Claude Code loads it and how to migrate a legacy `CLAUDE.md`).
 
 The goal is agent-operability: an agent's working context is scarce, so the map must be a small,
 stable entry point that *routes* to depth, loaded lazily — never a manual that front-loads everything.
@@ -16,15 +14,13 @@ stable entry point that *routes* to depth, loaded lazily — never a manual that
 ## The map is a map, not a manual
 
 - **Line budget: ~100 lines.** Over ~150 is an audit finding. A map that keeps growing is absorbing
-  content that belongs in a `docs/` file or a package doc — route to it instead. (Shape 2: the budget
-  is the map's — `AGENTS.md`; the `CLAUDE.md` wrapper is ~4 lines and doesn't count against it.)
+  content that belongs in a `docs/` file or a package doc — route to it instead.
 - **Hybrid loading — eager imports plus a lazy index.** Two tiers, chosen deliberately:
   - **Eager (`@import`)**: `@CONTRIBUTING.md` always (placement rule in `repo-docs.md`), plus **at
     most one** repo-specific doc that pays for its tokens on nearly every task — e.g. a fork-policy
     doc in a fork, a QA/verification catalog in a UI repo. Two eager imports is the ceiling; wanting
-    a third means one of them belongs in the index. **All imports live in `CLAUDE.md`** — in Shape 2
-    that's `@AGENTS.md` (the map itself, which doesn't count against the ceiling) plus
-    `@CONTRIBUTING.md` plus at most that one extra; `AGENTS.md` itself never imports.
+    a third means one of them belongs in the index. The imports sit in `AGENTS.md`, right after
+    its H1.
   - **Lazy (the map index)**: everything else is a routing line — *"Full requirements:
     `docs/PRD.md`. Read it before structural changes."* — loaded only when the task needs it.
 - **Every file under `docs/` must be reachable from the map.** An unrouted doc is invisible to an
@@ -46,8 +42,7 @@ stable entry point that *routes* to depth, loaded lazily — never a manual that
   diverge silently, and a back-pointer ("full rationale in X") outlives the move that made it false.
   One home per fact; the other place gets a route.
 
-Template: `../templates/CLAUDE.template.md` — a filled-shape skeleton of the above (in Shape 2, copy
-that body into `AGENTS.md` per the note at its top).
+Template: `../templates/AGENTS.template.md` — a filled-shape skeleton of the above.
 
 ## Minimum docs/ (standard tier)
 

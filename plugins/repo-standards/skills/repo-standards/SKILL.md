@@ -1,6 +1,6 @@
 ---
 name: repo-standards
-description: Preferred GitHub repository standards — repo settings baseline (wiki/projects off, auto-delete merged branches, SHA-pinned actions, Dependabot security updates), branch-ruleset classes, Dependabot version-updates config, the README/CONTRIBUTING/AGENTS.md/CLAUDE.md doc split, and a lightweight tier for content/asset/config repos, all audited/applied with `gh`. Use when asked to "standardize a repo", "set up branch protection", "apply repo rulesets", "audit repo settings", "protect main", "turn off the wiki/projects", "enable Dependabot", "add a dependabot.yml", "set up dependency updates", "check the dependabot labels exist", "why are Dependabot PRs unlabeled", "add a CONTRIBUTING", "add an AGENTS.md", "should AGENTS.md or CLAUDE.md be canonical", "classify a repo as lightweight", or to classify a repo as public/private-infra/scratch.
+description: Preferred GitHub repository standards — repo settings baseline (wiki/projects off, auto-delete merged branches, SHA-pinned actions, Dependabot security updates), branch-ruleset classes, Dependabot version-updates config, the README/CONTRIBUTING/AGENTS.md doc split (AGENTS.md canonical, legacy CLAUDE.md migrated), and a lightweight tier for content/asset/config repos, all audited/applied with `gh`. Use when asked to "standardize a repo", "set up branch protection", "apply repo rulesets", "audit repo settings", "protect main", "turn off the wiki/projects", "enable Dependabot", "add a dependabot.yml", "set up dependency updates", "check the dependabot labels exist", "why are Dependabot PRs unlabeled", "add a CONTRIBUTING", "add an AGENTS.md", "migrate CLAUDE.md to AGENTS.md", "should AGENTS.md or CLAUDE.md be canonical", "classify a repo as lightweight", or to classify a repo as public/private-infra/scratch.
 ---
 
 # repo-standards
@@ -31,7 +31,7 @@ there anything to build, test, or version?** No → lightweight.
 
 | Still applies | Waived |
 |---|---|
-| Layer-1 settings baseline · Dependabot security · a Class-C-shaped `main` ruleset (block deletion + non-fast-forward, no PR) | Docs split (CONTRIBUTING.md + CLAUDE.md's import line(s)) · Knowledge base · Dependabot version updates (`dependabot.yml` and its labels) · SHA-pinning (moot — applies once CI exists) |
+| Layer-1 settings baseline · Dependabot security · a Class-C-shaped `main` ruleset (block deletion + non-fast-forward, no PR) | Docs split (CONTRIBUTING.md + `AGENTS.md`'s import line) · Knowledge base · Dependabot version updates (`dependabot.yml` and its labels) · SHA-pinning (moot — applies once CI exists) |
 
 Lightweight is not a 4th ruleset class — it pairs with the existing **Class C** shape and
 additionally waives the docs split and version updates.
@@ -189,33 +189,35 @@ It drifts silently after the fact, too — a label deleted months later re-break
 The audit script's **`DEPLBL`** column re-checks conformance on every run (`ok` / `miss:a,b` /
 `n/a`); see [Audit](#audit--whats-live-vs-the-standard).
 
-## Repo docs — README / CONTRIBUTING / AGENTS.md / CLAUDE.md
+## Repo docs — README / CONTRIBUTING / AGENTS.md
 
 Beyond settings and rulesets, a repo's root docs each own a distinct, non-overlapping job:
-`README.md` for users, `CONTRIBUTING.md` for contributors (build/test/lint + PR/release flow), and a
-**canonical agent file** for working *in* the code (architecture + codebase-unique run/ops commands
-only). Lightweight-tier repos are exempt from this split — a README is still encouraged, but
-CONTRIBUTING.md and the import line(s) are not required.
+`README.md` for users, `CONTRIBUTING.md` for contributors (build/test/lint + PR/release flow), and
+**`AGENTS.md`** — the single canonical agent file, read by every agent tool — for working *in* the
+code (gotchas, invariants, codebase-unique run/ops commands only). Lightweight-tier repos are exempt
+from this split — a README is still encouraged, but CONTRIBUTING.md and the import line are not
+required.
 
-Which file is canonical depends on one mechanic: `@import` is a **CLAUDE.md memory feature** —
-Claude Code reads `CLAUDE.md`, not `AGENTS.md` — so imports only ever live in `CLAUDE.md`:
+- **`AGENTS.md` carries `@CONTRIBUTING.md`** on the line after its H1. Claude Code **≥ 2.1.277**
+  reads `AGENTS.md` natively and expands `@` imports in it; `.claude/rules/` keeps loading alongside.
+- **A repo has no `CLAUDE.md`.** By default Claude Code ignores `AGENTS.md` whenever a `CLAUDE.md`,
+  `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or any parent, so a repo
+  `CLAUDE.md` is legacy: `git mv` it to `AGENTS.md`, or, if it is only a wrapper importing
+  `AGENTS.md`, delete it and move its other imports into `AGENTS.md`.
+- **Nested checkouts:** anyone whose checkouts sit under a directory with its own `CLAUDE.md` sets
+  Project instructions to `claude-md-and-agents-md` (`/config`, or
+  `pluginConfigs."cc-plugin-agents-md@builtin".options.instructionFiles`) so both load.
+- **Docs point at `AGENTS.md`.** A stray reference to a repo `CLAUDE.md` is a finding.
 
-- **Shape 1 — no `AGENTS.md`** (default, fine to stay on): `CLAUDE.md` is canonical and carries
-  `@CONTRIBUTING.md` on the line after its H1.
-- **Shape 2 — `AGENTS.md` exists**: `AGENTS.md` is canonical (portable across agent vendors) and
-  `CLAUDE.md` is a thin wrapper — `@AGENTS.md` + `@CONTRIBUTING.md`, nothing else. `AGENTS.md` uses
-  plain markdown links, never `@imports`, and never mentions `CLAUDE.md`: the direction is one-way.
-
-**`references/repo-docs.md`** is the full standard: the ownership table, both shapes with worked
-examples, the anti-duplication rules (imports live only in CLAUDE.md; no doc points *at* CLAUDE.md;
-the build/test/lint-only over-trim trap), the `CONTRIBUTING.md` baseline + its conditional-block table
-(paired with `templates/CONTRIBUTING.template.md`), and the step-by-step apply procedure. Read it
-before adding or auditing a repo's docs.
+**`references/repo-docs.md`** is the full standard: the ownership table, the loading rules, the
+shape and the legacy-`CLAUDE.md` migration, the anti-duplication rules (the build/test/lint-only
+over-trim trap), the `CONTRIBUTING.md` baseline + its conditional-block table (paired with
+`templates/CONTRIBUTING.template.md`), and the step-by-step apply procedure. Read it before adding
+or auditing a repo's docs.
 
 ## Knowledge base — the agent map + docs/
 
-Below the root docs sits the knowledge-base standard, which applies to whichever file is canonical
-above (`AGENTS.md` if present, else `CLAUDE.md` — "the map"): the map is a **map, not a manual**
+Below the root docs sits the knowledge-base standard, which applies to `AGENTS.md` ("the map"): the map is a **map, not a manual**
 (~100-line budget; `@CONTRIBUTING.md` always eager-imported plus at most one more high-leverage
 import; everything else routed lazily; every `docs/` file reachable from the map, and **routed
 exclusively** — nothing inlined in the map that also lives in a routed doc). Spend the budget on
@@ -231,7 +233,7 @@ depth lives in **hub-and-spoke** package docs updated in the same PR. Lightweigh
 exempt.
 
 **`references/knowledge-base.md`** is the full standard (paired with
-`templates/CLAUDE.template.md`). Read it before writing or auditing a repo's agent file or its
+`templates/AGENTS.template.md`). Read it before writing or auditing a repo's agent file or its
 `docs/` layout.
 
 ## Audit — what's live vs the standard
