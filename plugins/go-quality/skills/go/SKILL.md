@@ -39,7 +39,8 @@ pgx/Postgres backends — share strong conventions:
   ones (e.g. a `MetadataProvider` in `internal/metaprovider`).
 
 These repos keep a **`docs/CONTRACT.md`** with numbered sections for the control
-API / registry / eval, alongside a repo **`CLAUDE.md`**. Read both before
+API / registry / eval, alongside a repo **`AGENTS.md`** (or `CLAUDE.md` in repos
+that haven't migrated). Read both before
 touching code — honor the documented design intent; do not redesign or re-add
 things a refactor deliberately removed. When a design doc names a Phase/PR,
 that names the exact scope.

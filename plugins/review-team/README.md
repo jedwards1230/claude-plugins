@@ -18,7 +18,7 @@ Dynamic review team composition with specialized, stack-agnostic agents for coll
 | `technical-writer` | Docs accuracy, READMEs, API docs, ADRs, onboarding |
 | `devils-advocate` | Challenges the direction itself — assumptions, consensus, the rejected option (meta-review; runs after domain reviewers, at gate decisions) |
 | `public-repo-auditor` | Pre-publication safety sweep — secrets, internal/personal references, AI-conversation remnants, community-readiness |
-| `claude-config-reviewer` | Claude Code config (CLAUDE.md, rules, agents, hooks, settings) checked against the official docs |
+| `claude-config-reviewer` | Claude Code config (AGENTS.md/CLAUDE.md, rules, agents, hooks, settings) checked against the official docs |
 
 Every agent is generic and reusable — no project-, framework-, or tool-specific assumptions. Each inherits the session's tools, so any agent can both review and do the work in its domain.
 
@@ -43,7 +43,7 @@ The skill activates automatically when discussing team reviews:
 | **Data / AI** | `data-engineer` + `ai-specialist` + `security-analyst` | Data pipelines or LLM features |
 | **Release** | `security-analyst` + `legal-expert` + `technical-writer` | Pre-release licensing/security/docs audit |
 | **Go public** | `public-repo-auditor` + `technical-writer` + `legal-expert` | Before flipping a private repo to public — secrets, leakage, docs, license |
-| **Claude config** | `claude-config-reviewer` + `technical-writer` | Reviewing CLAUDE.md, rules, agents, hooks, and settings |
+| **Claude config** | `claude-config-reviewer` + `technical-writer` | Reviewing AGENTS.md/CLAUDE.md, rules, agents, hooks, and settings |
 | **Comprehensive** | Most of the roster | Major service review, architectural assessment |
 
 See the skill file for the team-composition index, and each agent's definition in `agents/` for its full brief.

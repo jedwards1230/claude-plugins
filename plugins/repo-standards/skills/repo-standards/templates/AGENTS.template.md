@@ -1,23 +1,12 @@
 <!--
-This is the canonical agent file's shape (see references/repo-docs.md).
-
-- Shape 1 — no AGENTS.md: copy this verbatim to CLAUDE.md. Done.
-- Shape 2 — the repo has an AGENTS.md: AGENTS.md is canonical, so copy this BODY there
-  instead, retitled `# AGENTS.md`, with the @CONTRIBUTING.md import replaced by a plain
-  link ("Build, test, and lint commands live in [CONTRIBUTING.md](CONTRIBUTING.md).") —
-  @imports only work in CLAUDE.md. CLAUDE.md then becomes just:
-
-      # CLAUDE.md
-
-      @AGENTS.md
-      @CONTRIBUTING.md
-
-  Never point AGENTS.md back at CLAUDE.md; the wrapper direction is one-way.
+The canonical agent file's shape (see references/repo-docs.md). Copy this to the repo root
+as AGENTS.md; the repo has no CLAUDE.md. Claude Code >= 2.1.277 reads AGENTS.md and expands
+the @CONTRIBUTING.md import below; other agent tools see it as a pointer to that file.
 
 Delete this comment block before committing.
 -->
 
-# CLAUDE.md
+# AGENTS.md
 
 @CONTRIBUTING.md
 

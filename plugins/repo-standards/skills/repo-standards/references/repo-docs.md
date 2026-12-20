@@ -1,4 +1,4 @@
-# Repo docs — README / CONTRIBUTING / AGENTS.md / CLAUDE.md
+# Repo docs — README / CONTRIBUTING / AGENTS.md
 
 Beyond settings and rulesets, a repo's root docs each own a distinct job. Keep them
 non-overlapping. (This file owns the *split* between the root docs; `knowledge-base.md` owns
@@ -9,85 +9,79 @@ and hub-and-spoke package docs.)
 |------|----------------|------|
 | `README.md` | users / consumers | what it is, install/quickstart/usage, badges, license, a short `## Contributing` link |
 | `CONTRIBUTING.md` | anyone contributing (human **or** agent) | prerequisites, **build/test/lint**, before-you-open-a-PR, branching/commits, PR flow, releases, doc upkeep |
-| `AGENTS.md` *(optional)* | any coding agent, any vendor | **gotchas and invariants first**, design rationale, non-obvious layout, conventions that differ from tool defaults, and only **codebase-unique** commands (run/serve, deploy/musl, single-package test) — **canonical when present** |
-| `CLAUDE.md` | Claude Code | **either** that same canonical content (no `AGENTS.md`) **or** a thin wrapper importing it (when `AGENTS.md` exists) |
+| `AGENTS.md` | every coding agent, any vendor (Claude Code included) | **gotchas and invariants first**, design rationale, non-obvious layout, conventions that differ from tool defaults, and only **codebase-unique** commands (run/serve, deploy/musl, single-package test) |
 
-Exactly one file is the **canonical agent file** — `AGENTS.md` if the repo has one, otherwise
-`CLAUDE.md`. Everything `knowledge-base.md` says about the map applies to whichever that is.
+`AGENTS.md` is the **single canonical agent file** — "the map" that `knowledge-base.md`
+describes. A repo has **no `CLAUDE.md`** (nor `.claude/CLAUDE.md`): one file, read by every
+agent tool, so there is nothing to keep in sync.
 
-## The mechanic that drives everything
+## How Claude Code loads it
 
-`@import` is a **CLAUDE.md memory feature, not a markdown convention**. Claude Code reads
-`CLAUDE.md`, not `AGENTS.md` ([memory docs](https://code.claude.com/docs/en/memory)) — so
-`@CONTRIBUTING.md` in `CLAUDE.md` *injects the whole contributing doc into context*, while the same
-line in `AGENTS.md` is inert text to every other agent tool that reads that file. Two consequences,
-and they are the whole design:
+Claude Code **≥ 2.1.277** reads `AGENTS.md` natively and expands `@path` imports inside it
+exactly as it does in `CLAUDE.md` ([memory docs](https://code.claude.com/docs/en/memory)).
+`.claude/rules/` (including `paths:`-scoped rules) keeps loading alongside it, and a
+subdirectory `AGENTS.md` loads lazily when Claude reads a file in that directory. Two rules
+shape the standard:
 
-- **Imports live only in `CLAUDE.md`.** `AGENTS.md` stays portable plain markdown and links with
-  ordinary relative markdown links.
-- **The wrapper direction is one-way:** `CLAUDE.md` → `AGENTS.md`, never the reverse. `AGENTS.md`
-  never mentions `CLAUDE.md` — the wrapper holds nothing canonical worth pointing at.
+- **A `CLAUDE.md` shadows `AGENTS.md`.** Under the default Project instructions setting
+  (`claude-md-or-agents-md`), `AGENTS.md` is **ignored** when a `CLAUDE.md`, `.claude/CLAUDE.md`
+  or `CLAUDE.local.md` exists in the working directory **or any parent**. That is why a repo
+  carries no `CLAUDE.md`: next to an `AGENTS.md` it silently unloads the canonical file.
+- **Nested checkouts need `claude-md-and-agents-md`.** If a checkout sits under a directory
+  that has its own `CLAUDE.md` (an umbrella repo, a home directory with project notes), the
+  parent file still shadows the repo's `AGENTS.md`. Anyone working that way sets Project
+  instructions to `claude-md-and-agents-md` (`/config` → Project instructions, or
+  `pluginConfigs."cc-plugin-agents-md@builtin".options.instructionFiles` in `settings.json`),
+  which loads both.
 
-## The two shapes
+User-level `~/.claude/CLAUDE.md` and managed-policy `CLAUDE.md` files don't count toward the
+shadowing check and stay `CLAUDE.md`. There is no `AGENTS.local.md`.
 
-**Shape 1 — no `AGENTS.md`** (the default; staying here is fine). `CLAUDE.md` *is* the canonical
-agent file and carries the import on the line right after its H1 — see
-`../templates/CLAUDE.template.md`:
+## The shape
+
+`AGENTS.md` carries the import on the line right after its H1 — see
+`../templates/AGENTS.template.md`:
 
 ```markdown
-# CLAUDE.md
+# AGENTS.md
 
 @CONTRIBUTING.md
 
-…purpose, invariants, routing index, run/ops commands…
+…purpose, gotchas, invariants, routing index, run/ops commands…
 ```
 
-**Shape 2 — `AGENTS.md` exists.** `AGENTS.md` becomes canonical (portable across agent vendors);
-`CLAUDE.md` shrinks to a wrapper that imports it **and** CONTRIBUTING — that wrapper is the only
-reason Claude Code sees either file:
+The `@CONTRIBUTING.md` line injects the whole contributing doc into Claude Code's context;
+other agent tools see a one-line pointer to the same file, which they can open.
 
-```markdown
-# CLAUDE.md
+> **Don't symlink `CLAUDE.md` → `AGENTS.md`.** Claude Code's Edit and Write tools refuse to
+> write through the symlink, so agents can't maintain the file they load.
 
-@AGENTS.md
-@CONTRIBUTING.md
-```
+### Migrating a legacy `CLAUDE.md`
 
-`AGENTS.md` then carries the whole template body (minus the import), and points at CONTRIBUTING with
-a plain link instead:
-
-```markdown
-Build, test, and lint commands live in [CONTRIBUTING.md](CONTRIBUTING.md).
-```
-
-Nothing else belongs in the wrapper except the one optional extra eager import `knowledge-base.md`
-allows, and genuinely Claude-Code-specific instructions (plan-mode policy, which skills to prefer)
-below the imports — anything another agent would also need belongs in `AGENTS.md`.
-
-> **Don't symlink `CLAUDE.md` → `AGENTS.md`.** It's a documented alternative in general, but it
-> can't also carry the `@CONTRIBUTING.md` import and leaves nowhere for Claude-specific additions.
+- **`CLAUDE.md` holds the canonical content** (no `AGENTS.md`): `git mv CLAUDE.md AGENTS.md`,
+  retitle the H1 `# AGENTS.md`, and fix any doc that pointed at the old name.
+- **`CLAUDE.md` is a thin wrapper** (`@AGENTS.md` + `@CONTRIBUTING.md` over an existing
+  `AGENTS.md`): delete it and move its imports, minus `@AGENTS.md`, into `AGENTS.md` right
+  after the H1. Fold any Claude-Code-specific lines it held into `AGENTS.md` too.
+- **`.claude/CLAUDE.md`**: same treatment — merge it into the root `AGENTS.md` and delete it.
 
 ## Rules that keep them from drifting back into duplication
 
-- **`CLAUDE.md` carries the import(s), immediately after its H1 title** — the H1 stays the first
-  line; the import(s) are the next content line(s), NOT above the title. Shape 2's order is
-  `@AGENTS.md` then `@CONTRIBUTING.md`. Those imports are the *only* link between these files; the
-  canonical agent file does **not** restate build/test/lint (delete that block — don't leave a "see
-  CONTRIBUTING.md" pointer; the import already injects it).
-- **Never put an `@import` in `AGENTS.md`.** It would expand for Claude (imports recurse up to four
-  hops) but read as a dangling stray line in every other tool — use a markdown link instead.
-- **Delete the build/test/lint duplication *only* — keep run/serve/deploy/ops commands.** The
-  canonical agent file still owns codebase-unique *operational* commands: how to run/serve/deploy the
+- **`AGENTS.md` carries the import(s), immediately after its H1 title** — the H1 stays the first
+  line; the import(s) are the next content line(s), NOT above the title. That import is the *only*
+  link between the two files; `AGENTS.md` does **not** restate build/test/lint (delete that block —
+  don't leave a "see CONTRIBUTING.md" pointer; the import already injects it).
+- **Delete the build/test/lint duplication *only* — keep run/serve/deploy/ops commands.**
+  `AGENTS.md` still owns codebase-unique *operational* commands: how to run/serve/deploy the
   thing, run a single package's tests, requeue a job, exec into the daemon. Litmus: a "how do I
   **build/test/lint before a PR**" command moves to CONTRIBUTING; a "how do I **run/operate** this
   code" command stays. Deleting the whole `## Commands` section is a common over-trim — e.g. an ops
   repo lost its `ansible-playbook --limit/--tags/--check` and cluster-ops examples along with the lint
   block and drew a blocking review.
-- **No doc references `CLAUDE.md` — at all.** Not README, not CONTRIBUTING, not `AGENTS.md`, not
-  `docs/**`. CLAUDE.md is agent/working context (and in Shape 2, just a wrapper), so a "see CLAUDE.md
-  for X" pointer from any doc is forbidden — **inline the content instead**, or point at `AGENTS.md`
-  when that's where it lives. (A bare filename in a changelog/files-touched manifest is a record, not
-  a pointer, and is fine.)
+- **Docs point at `AGENTS.md`, never at a repo `CLAUDE.md`.** The repo has no `CLAUDE.md`, so a
+  "see CLAUDE.md for X" pointer in README, CONTRIBUTING, `AGENTS.md` or `docs/**` is stale — repoint
+  it at `AGENTS.md`. (A bare filename in a changelog/files-touched manifest is a record, not a
+  pointer, and is fine. So is a mention of the user-level `~/.claude/CLAUDE.md`.)
 - **`CONTRIBUTING.md` is the single canonical home** for build/test/lint and the PR/release process.
   Copy commands **verbatim from CI** — never invent them.
 - **One set of rules for all contributors.** No "for AI agents" section; never distinguish humans
@@ -98,7 +92,7 @@ below the imports — anything another agent would also need belongs in `AGENTS.
 ## CONTRIBUTING.md baseline
 
 A fill-in template lives at `../templates/CONTRIBUTING.template.md` (next to the ruleset class JSONs).
-Copy it to the repo root, fill the `<…>` placeholders from the repo's own CI + canonical agent file
+Copy it to the repo root, fill the `<…>` placeholders from the repo's own CI + `AGENTS.md`
 (ground truth), and keep only the `[conditional]` blocks that apply:
 
 | Section / block | Include when |
@@ -115,10 +109,11 @@ and all review threads are resolved"* — not "approved".
 
 ## Applying to a repo
 
-1. Copy `../templates/CONTRIBUTING.template.md` → repo-root `CONTRIBUTING.md`; fill placeholders from CI + the canonical agent file.
-2. Wire the import(s) into `CLAUDE.md` on the line(s) **right after its H1 title** (the H1 stays first — do NOT make an import line 1):
-   - **Shape 1** (no `AGENTS.md`): add `@CONTRIBUTING.md`.
-   - **Shape 2** (`AGENTS.md` exists): add `@AGENTS.md` then `@CONTRIBUTING.md`, and move whatever general instructions remain in `CLAUDE.md` into `AGENTS.md` so the wrapper stays thin.
-3. Delete the now-duplicated build/test/lint block from the canonical agent file — **only** that block (keep run/serve/deploy/ops commands; see the over-trim rule above).
-4. Add a `## Contributing` link to `README.md`; remove any doc→`CLAUDE.md` pointers.
-5. Branch `docs/add-contributing`, Conventional + signed commit, open a PR; never merge.
+1. If the repo has a `CLAUDE.md` or `.claude/CLAUDE.md`, migrate it first (see
+   [Migrating a legacy `CLAUDE.md`](#migrating-a-legacy-claudemd)). Otherwise start `AGENTS.md`
+   from `../templates/AGENTS.template.md`.
+2. Copy `../templates/CONTRIBUTING.template.md` → repo-root `CONTRIBUTING.md`; fill placeholders from CI + `AGENTS.md`.
+3. Add `@CONTRIBUTING.md` to `AGENTS.md` on the line **right after its H1 title** (the H1 stays first — do NOT make an import line 1).
+4. Delete the now-duplicated build/test/lint block from `AGENTS.md` — **only** that block (keep run/serve/deploy/ops commands; see the over-trim rule above).
+5. Add a `## Contributing` link to `README.md`; repoint any doc→`CLAUDE.md` pointers at `AGENTS.md`.
+6. Branch `docs/add-contributing`, Conventional + signed commit, open a PR; never merge.

@@ -28,7 +28,8 @@ it while critiquing. Same knowledge, two jobs.
 
 These idioms are anchored to two recurring kinds of Rust daemon. Know their
 constraints cold before adding a line. For any task, read the relevant GitHub
-issue(s) (`gh issue view N`) and the repo's own `CLAUDE.md` first — they carry
+issue(s) (`gh issue view N`) and the repo's own `AGENTS.md` (or `CLAUDE.md` in
+repos that haven't migrated) first — they carry
 constraints these notes won't.
 
 1. **Privileged musl-static root daemon** — a root daemon that watches the
