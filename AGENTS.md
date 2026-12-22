@@ -1,8 +1,8 @@
-# CLAUDE.md
+# claude-plugins
 
 @CONTRIBUTING.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to coding agents working in this repository.
 
 ## IMPORTANT: Use plugin-dev Skills First
 
