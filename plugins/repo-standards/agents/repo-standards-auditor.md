@@ -129,13 +129,19 @@ you were passed, or your default `gh` org), or a local path. Resolve in this ord
 ## Tier check (before scoring)
 
 The `repo-standards` skill defines a **lightweight tier** for repos with no application
-code, no CI workflows, and no dependency manifests (content/asset/config repos). Before
+code, no build, test or release workflows, and no dependency manifests
+(content/asset/config repos, including dotfiles). Before
 scoring, `Glob` the repo **recursively** (local clone preferred, contents API otherwise) —
 not just the root, since code/manifests often live under `src/`, `packages/`, etc. — for
 source files, `.github/workflows/*`, and manifests (`go.mod`, `package.json`, `Cargo.toml`,
-`requirements*.txt`, `pyproject.toml`, `Dockerfile`). If all are absent, treat the repo as
+`requirements*.txt`, `pyproject.toml`, `Dockerfile`). Read each workflow rather than counting
+files: one that only runs an AI PR review doesn't disqualify a repo. Shell, editor and
+desktop config, and the helper scripts beside it in a dotfiles repo, are config, not
+application code. If nothing is left to build, test, or version, treat the repo as
 lightweight tier and adjust scoring below:
 
+- Dimension 1's SHA-pinning rows apply to whatever workflows exist, an AI-review caller
+  included. With no workflows at all, report both as `⏭️ N/A (lightweight tier)`.
 - Dimension 2's Dependabot **version-updates** check reports `⏭️ N/A (lightweight tier)`,
   not `⚠️`, regardless of whether `dependabot.yml` exists.
 - Dimension 4 (docs split) reports `⏭️ N/A (lightweight tier)` for the whole section
@@ -145,6 +151,21 @@ lightweight tier and adjust scoring below:
   standard-tier repos only.
 - The expected Layer-2 ruleset shape is **Class C** (block deletion + non-fast-forward,
   no PR required) — a no-PR ruleset on a lightweight repo is conformant, not a gap.
+
+**Repos that deploy into `$HOME`.** Separately from tier, check whether the repo root maps
+onto a home directory: yadm (`.config/yadm/`, `##` alternate suffixes), a bare-git dotfiles
+repo (`.bashrc`, `.zshrc`, `.config/` at the root), or stow packages. In such a repo:
+
+- Never report a missing root `AGENTS.md` or `CONTRIBUTING.md` as a gap, and never recommend
+  adding one at the root, whatever the tier. It would land in the home directory and load as
+  a parent instruction file for every session below it.
+- A root `AGENTS.md` or `CONTRIBUTING.md` that **does** exist (or one at the top of a stow
+  package) is a `⚠️` even on lightweight tier: report it under Dimension 4, with moving it to
+  `.github/` as the fix.
+- A tracked `.claude/CLAUDE.md` is the user-level file, not a legacy repo `CLAUDE.md`. Don't
+  flag it.
+- If the repo is full tier, read "repo root" as `.github/` for `AGENTS.md` and
+  `CONTRIBUTING.md` in Dimensions 4 to 6.
 
 ## Audit dimensions
 
@@ -307,7 +328,8 @@ concern owned by the caller, not this agent. Instead:
 If the Tier check above classified the repo as lightweight, skip the per-row checks
 below and report the whole section as `⏭️ N/A (lightweight tier)` — the docs split is
 waived for lightweight repos (a README is still encouraged but not required to link
-CONTRIBUTING).
+CONTRIBUTING). The one exception is a root `AGENTS.md` or `CONTRIBUTING.md` in a repo that
+deploys into `$HOME` (see the Tier check).
 
 Requires the local clone (or contents API fallback) to read file bodies. The standard
 (`references/repo-docs.md`): root `AGENTS.md` is the single canonical agent file and

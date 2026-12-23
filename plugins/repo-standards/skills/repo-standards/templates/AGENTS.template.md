@@ -1,7 +1,8 @@
 <!--
 The canonical agent file's shape (see references/repo-docs.md). Copy this to the repo root
-as AGENTS.md; the repo has no CLAUDE.md. Claude Code >= 2.1.277 reads AGENTS.md and expands
-the @CONTRIBUTING.md import below; other agent tools see it as a pointer to that file.
+as AGENTS.md (or to .github/ if the repo deploys into $HOME, e.g. dotfiles); the repo has no
+CLAUDE.md. Claude Code >= 2.1.277 reads AGENTS.md and expands the @CONTRIBUTING.md import
+below; other agent tools see it as a pointer to that file.
 
 Delete this comment block before committing.
 -->

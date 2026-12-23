@@ -2,7 +2,8 @@
 CONTRIBUTING.md baseline — repo-standards plugin.
 
 HOW TO USE
-- Copy this to the repo root as CONTRIBUTING.md and fill every <ANGLE-BRACKET>
+- Copy this to the repo root as CONTRIBUTING.md (or to .github/ if the repo deploys into $HOME,
+  e.g. dotfiles) and fill every <ANGLE-BRACKET>
   placeholder from the repo's OWN AGENTS.md + CI workflows (ground truth — never invent commands; copy them
   verbatim so they match CI exactly).
 - Keep a [conditional: ...] block only when its condition holds; delete it otherwise.

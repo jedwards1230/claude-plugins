@@ -65,6 +65,19 @@ other agent tools see a one-line pointer to the same file, which they can open.
   after the H1. Fold any Claude-Code-specific lines it held into `AGENTS.md` too.
 - **`.claude/CLAUDE.md`**: same treatment — merge it into the root `AGENTS.md` and delete it.
 
+## Repos that deploy into `$HOME`
+
+In a dotfiles repo managed with yadm, a bare git repo or stow, the repo root maps onto the home
+directory. **Never put `AGENTS.md` or `CONTRIBUTING.md` at the root of such a repo** (or at the top
+of a stow package): it lands in `~`, and agents load it as a parent instruction file for every
+session below it, in every unrelated project.
+
+- These repos are usually lightweight tier, so neither file is required. If one is needed, put it in
+  `.github/`. `@CONTRIBUTING.md` still resolves there, because imports are relative to the importing
+  file.
+- A tracked `.claude/CLAUDE.md` is the user-level `~/.claude/CLAUDE.md`, not a legacy repo file.
+  Leave it where it is; the migration above doesn't apply.
+
 ## Rules that keep them from drifting back into duplication
 
 - **`AGENTS.md` carries the import(s), immediately after its H1 title** — the H1 stays the first
@@ -108,6 +121,10 @@ require a PR + **all review threads resolved** (approvals are `0`), so say *"mer
 and all review threads are resolved"* — not "approved".
 
 ## Applying to a repo
+
+For a repo that deploys into `$HOME`, stop here and follow
+[Repos that deploy into `$HOME`](#repos-that-deploy-into-home) instead: these steps write to the
+repo root.
 
 1. If the repo has a `CLAUDE.md` or `.claude/CLAUDE.md`, migrate it first (see
    [Migrating a legacy `CLAUDE.md`](#migrating-a-legacy-claudemd)). Otherwise start `AGENTS.md`
