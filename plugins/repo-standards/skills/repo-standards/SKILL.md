@@ -25,13 +25,14 @@ org/user. Quote URLs so `?`/`~` don't shell-glob.
 
 Before applying the rest of this standard, classify the repo. **Full tier** (default) is any
 normal software repo — everything below applies. **Lightweight tier** is a repo with no
-application code, no CI workflows, and no dependency manifests: personal config repos (Neovim,
-ESPHome), a GitHub profile README, or an asset/reference store (CAD/STEP files). Litmus: **is
-there anything to build, test, or version?** No → lightweight.
+application code, no build, test or release workflows, and no dependency manifests: personal config
+repos (dotfiles, Neovim, ESPHome), a GitHub profile README, or an asset/reference store (CAD/STEP
+files). A workflow that only runs an AI PR review doesn't disqualify a repo. Litmus: **is there
+anything to build, test, or version?** No → lightweight.
 
 | Still applies | Waived |
 |---|---|
-| Layer-1 settings baseline · Dependabot security · a Class-C-shaped `main` ruleset (block deletion + non-fast-forward, no PR) | Docs split (CONTRIBUTING.md + `AGENTS.md`'s import line) · Knowledge base · Dependabot version updates (`dependabot.yml` and its labels) · SHA-pinning (moot — applies once CI exists) |
+| Layer-1 settings baseline · Dependabot security · a Class-C-shaped `main` ruleset (block deletion + non-fast-forward, no PR) · SHA-pinning, for whatever workflows exist | Docs split (CONTRIBUTING.md + `AGENTS.md`'s import line) · Knowledge base · Dependabot version updates (`dependabot.yml` and its labels) |
 
 Lightweight is not a 4th ruleset class — it pairs with the existing **Class C** shape and
 additionally waives the docs split and version updates.
@@ -208,6 +209,9 @@ required.
   Project instructions to `claude-md-and-agents-md` (`/config`, or
   `pluginConfigs."cc-plugin-agents-md@builtin".options.instructionFiles`) so both load.
 - **Docs point at `AGENTS.md`.** A stray reference to a repo `CLAUDE.md` is a finding.
+- **Repos that deploy into `$HOME`** (yadm, bare-git or stow-style dotfiles): never put `AGENTS.md`
+  or `CONTRIBUTING.md` at the repo root. It lands in the home directory, where agents load it as a
+  parent instruction file for every session below it. If one is needed, put it in `.github/`.
 
 **`references/repo-docs.md`** is the full standard: the ownership table, the loading rules, the
 shape and the legacy-`CLAUDE.md` migration, the anti-duplication rules (the build/test/lint-only

@@ -65,6 +65,20 @@ other agent tools see a one-line pointer to the same file, which they can open.
   after the H1. Fold any Claude-Code-specific lines it held into `AGENTS.md` too.
 - **`.claude/CLAUDE.md`**: same treatment — merge it into the root `AGENTS.md` and delete it.
 
+## Repos that deploy into `$HOME`
+
+In a dotfiles repo managed with yadm, a bare git repo or stow, the repo root maps onto the home
+directory. **Never put `AGENTS.md` or `CONTRIBUTING.md` at the root of such a repo** (or at the top
+of a stow package): it lands in `~`, and agents load it as a parent instruction file for every
+session below it, in every unrelated project.
+
+- These repos are usually lightweight tier, so neither file is required. If one is needed, put it in
+  `.github/`. `@CONTRIBUTING.md` still resolves there, because imports are relative to the importing
+  file. The trade-off: Claude Code doesn't load `.github/AGENTS.md` at session start, only when it
+  reads a file in `.github/`, so point to it from the README.
+- A tracked `.claude/CLAUDE.md` is the user-level `~/.claude/CLAUDE.md`, not a legacy repo file.
+  Leave it where it is; the migration above doesn't apply.
+
 ## Rules that keep them from drifting back into duplication
 
 - **`AGENTS.md` carries the import(s), immediately after its H1 title** — the H1 stays the first
@@ -108,6 +122,11 @@ require a PR + **all review threads resolved** (approvals are `0`), so say *"mer
 and all review threads are resolved"* — not "approved".
 
 ## Applying to a repo
+
+For a repo that [deploys into `$HOME`](#repos-that-deploy-into-home), skip these steps if it needs
+neither file. Otherwise follow them with two changes: create `AGENTS.md` and `CONTRIBUTING.md` in
+`.github/` instead of the root (the README links to `.github/CONTRIBUTING.md`), and leave a tracked
+`.claude/CLAUDE.md` alone in step 1.
 
 1. If the repo has a `CLAUDE.md` or `.claude/CLAUDE.md`, migrate it first (see
    [Migrating a legacy `CLAUDE.md`](#migrating-a-legacy-claudemd)). Otherwise start `AGENTS.md`
