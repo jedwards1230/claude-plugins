@@ -71,9 +71,9 @@ gh api -X PUT "repos/$OWNER/$REPO/actions/permissions/workflow" \
 gh api -X PUT "repos/$OWNER/$REPO/vulnerability-alerts"
 gh api -X PUT "repos/$OWNER/$REPO/automated-security-fixes"
 
-# Description: one line saying what the repo is. Only fill it in when it is empty.
+# Description: one line saying what the repo is. Only fill it in when it is empty or blank.
 DESC="<one-line description>"
-if [ -z "$(gh api "repos/$OWNER/$REPO" --jq '.description // ""')" ]; then
+if [ "$(gh api "repos/$OWNER/$REPO" --jq '.description // "" | test("\\S")')" = false ]; then
   gh api -X PATCH "repos/$OWNER/$REPO" -f description="$DESC"
 fi
 

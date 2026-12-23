@@ -191,7 +191,7 @@ Targets: `has_wiki=false`, `has_projects=false`, `delete_branch_on_merge=true`,
 `allow_update_branch=true`, `default_workflow_permissions=read`,
 `sha_pinning_required=true`, `description` non-empty, private vulnerability
 reporting `enabled=true`, secret scanning and push protection `enabled` (the last
-three on public repos only).
+three on public, non-fork repos only).
 
 **Description**: null, empty or whitespace-only → `⚠️`. Judge only whether it is set,
 not its wording.
