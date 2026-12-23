@@ -176,16 +176,31 @@ invent additional checks or opinions beyond what the skill documents.
 
 ```bash
 gh api "repos/$OWNER/$REPO" \
-  --jq '{visibility, has_wiki, has_projects, delete_branch_on_merge, allow_update_branch}'
+  --jq '{visibility, archived, fork, description, has_wiki, has_projects, delete_branch_on_merge, allow_update_branch}'
 gh api "repos/$OWNER/$REPO/actions/permissions" \
   --jq '{sha_pinning_required}'
 gh api "repos/$OWNER/$REPO/actions/permissions/workflow" \
   --jq '{default_workflow_permissions}'
+# Only when visibility=public and archived=false; the API rejects every other repo:
+gh api "repos/$OWNER/$REPO/private-vulnerability-reporting" --jq '.enabled'
 ```
 
 Targets: `has_wiki=false`, `has_projects=false`, `delete_branch_on_merge=true`,
 `allow_update_branch=true`, `default_workflow_permissions=read`,
-`sha_pinning_required=true`.
+`sha_pinning_required=true`, `description` non-empty, private vulnerability
+reporting `enabled=true` (public repos only).
+
+**Description**: null, empty or whitespace-only → `⚠️`. Judge only whether it is set,
+not its wording.
+
+**Private vulnerability reporting**: decide from `visibility`, `archived` and `fork`
+before reading the endpoint:
+
+- Private, internal or archived → `⏭️ N/A` with the reason. Don't call the endpoint;
+  its error there is not a "disabled" result.
+- Public, active fork → `ℹ️` with the observed value. On a fork of someone else's
+  project this is the owner's choice, never a gap.
+- Any other public repo → `✅` when `true`, `⚠️` when `false`, `❓` if the call fails.
 
 For `sha_pinning_required`, also spot-check `.github/workflows/*.yml` (local clone
 or contents API) for any third-party action ref that is a tag/branch instead of a
@@ -458,6 +473,8 @@ another agent will likely aggregate many of these:
 | Default workflow permissions | read | ... | |
 | SHA-pinning required | true | ... | |
 | Unpinned action refs found | none | ... | |
+| Description set | non-empty | ... | |
+| Private vulnerability reporting | enabled (public repos) | ... | ✅/⚠️/⏭️/ℹ️/❓ |
 
 ## 2. Dependabot
 | Dimension | Standard | Observed | Status |
@@ -578,8 +595,8 @@ on which class the repo is meant to be).
 - **No `gh` auth / rate-limited**: don't fabricate values — mark affected rows
   `❓` and note the failure once at the top of the report rather than repeating
   it per row.
-- **Fork**: audit it the same as any other repo; don't assume upstream's config
-  applies.
+- **Fork**: audit it the same as any other repo, except private vulnerability reporting
+  (`ℹ️`, see Dimension 1); don't assume upstream's config applies.
 - **Multiple `go.mod`/`package.json` in subdirectories**: note each directory
   in the "Manifests detected" line rather than collapsing to a single ecosystem
   row — a `dependabot.yml` covering only the root module while a subdir is
