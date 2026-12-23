@@ -176,7 +176,9 @@ invent additional checks or opinions beyond what the skill documents.
 
 ```bash
 gh api "repos/$OWNER/$REPO" \
-  --jq '{visibility, archived, fork, description, has_wiki, has_projects, delete_branch_on_merge, allow_update_branch}'
+  --jq '{visibility, archived, fork, description, has_wiki, has_projects, delete_branch_on_merge, allow_update_branch,
+         secret_scanning: .security_and_analysis.secret_scanning.status,
+         push_protection: .security_and_analysis.secret_scanning_push_protection.status}'
 gh api "repos/$OWNER/$REPO/actions/permissions" \
   --jq '{sha_pinning_required}'
 gh api "repos/$OWNER/$REPO/actions/permissions/workflow" \
@@ -188,7 +190,8 @@ gh api "repos/$OWNER/$REPO/private-vulnerability-reporting" --jq '.enabled'
 Targets: `has_wiki=false`, `has_projects=false`, `delete_branch_on_merge=true`,
 `allow_update_branch=true`, `default_workflow_permissions=read`,
 `sha_pinning_required=true`, `description` non-empty, private vulnerability
-reporting `enabled=true` (public repos only).
+reporting `enabled=true`, secret scanning and push protection `enabled` (the last
+three on public repos only).
 
 **Description**: null, empty or whitespace-only → `⚠️`. Judge only whether it is set,
 not its wording.
@@ -201,6 +204,16 @@ before reading the endpoint:
 - Public, active fork → `ℹ️` with the observed value. On a fork of someone else's
   project this is the owner's choice, never a gap.
 - Any other public repo → `✅` when `true`, `⚠️` when `false`, `❓` if the call fails.
+
+**Secret scanning and push protection**: two rows, both read from the repo object above:
+
+- Private, internal or archived → `⏭️ N/A` with the reason. Private repos need a paid GitHub
+  security product; add the observed value if there is one.
+- Public, active fork → `ℹ️` with the observed value, never a gap.
+- Any other public repo → `✅` when `enabled`, `⚠️` when `disabled`, `❓` when null (the
+  API returns `security_and_analysis` only to a token that administers the repo).
+
+Report the settings only. Don't list secret-scanning alerts or print anything from them.
 
 For `sha_pinning_required`, also spot-check `.github/workflows/*.yml` (local clone
 or contents API) for any third-party action ref that is a tag/branch instead of a
@@ -475,6 +488,8 @@ another agent will likely aggregate many of these:
 | Unpinned action refs found | none | ... | |
 | Description set | non-empty | ... | |
 | Private vulnerability reporting | enabled (public repos) | ... | ✅/⚠️/⏭️/ℹ️/❓ |
+| Secret scanning | enabled (public repos) | ... | ✅/⚠️/⏭️/ℹ️/❓ |
+| Secret scanning push protection | enabled (public repos) | ... | ✅/⚠️/⏭️/ℹ️/❓ |
 
 ## 2. Dependabot
 | Dimension | Standard | Observed | Status |
@@ -595,8 +610,8 @@ on which class the repo is meant to be).
 - **No `gh` auth / rate-limited**: don't fabricate values — mark affected rows
   `❓` and note the failure once at the top of the report rather than repeating
   it per row.
-- **Fork**: audit it the same as any other repo, except private vulnerability reporting
-  (`ℹ️`, see Dimension 1); don't assume upstream's config applies.
+- **Fork**: audit it the same as any other repo, except private vulnerability reporting,
+  secret scanning and push protection (`ℹ️`, see Dimension 1); don't assume upstream's config applies.
 - **Multiple `go.mod`/`package.json` in subdirectories**: note each directory
   in the "Manifests detected" line rather than collapsing to a single ecosystem
   row — a `dependabot.yml` covering only the root module while a subdir is

@@ -1,6 +1,6 @@
 ---
 name: repo-standards
-description: Preferred GitHub repository standards — repo settings baseline (wiki/projects off, auto-delete merged branches, SHA-pinned actions, Dependabot security updates, private vulnerability reporting on public repos), branch-ruleset classes, Dependabot version-updates config, the README/CONTRIBUTING/AGENTS.md doc split (AGENTS.md canonical, legacy CLAUDE.md migrated), and a lightweight tier for content/asset/config repos, all audited/applied with `gh`. Use when asked to "standardize a repo", "set up branch protection", "apply repo rulesets", "audit repo settings", "protect main", "turn off the wiki/projects", "enable Dependabot", "enable private vulnerability reporting", "add a dependabot.yml", "set up dependency updates", "check the dependabot labels exist", "why are Dependabot PRs unlabeled", "add a CONTRIBUTING", "add an AGENTS.md", "migrate CLAUDE.md to AGENTS.md", "should AGENTS.md or CLAUDE.md be canonical", "classify a repo as lightweight", or to classify a repo as public/private-infra/scratch.
+description: Preferred GitHub repository standards — repo settings baseline (wiki/projects off, auto-delete merged branches, SHA-pinned actions, Dependabot security updates, private vulnerability reporting and secret scanning on public repos), branch-ruleset classes, Dependabot version-updates config, the README/CONTRIBUTING/AGENTS.md doc split (AGENTS.md canonical, legacy CLAUDE.md migrated), and a lightweight tier for content/asset/config repos, all audited/applied with `gh`. Use when asked to "standardize a repo", "set up branch protection", "apply repo rulesets", "audit repo settings", "protect main", "turn off the wiki/projects", "enable Dependabot", "enable private vulnerability reporting", "turn on secret scanning", "enable push protection", "add a dependabot.yml", "set up dependency updates", "check the dependabot labels exist", "why are Dependabot PRs unlabeled", "add a CONTRIBUTING", "add an AGENTS.md", "migrate CLAUDE.md to AGENTS.md", "should AGENTS.md or CLAUDE.md be canonical", "classify a repo as lightweight", or to classify a repo as public/private-infra/scratch.
 ---
 
 # repo-standards
@@ -51,6 +51,8 @@ additionally waives the docs split and version updates.
 | Dependabot security fixes on | (no body) | `PUT .../automated-security-fixes` | enabled |
 | Description set | `description` | `PATCH /repos/{o}/{r}` | non-empty |
 | Private vulnerability reporting on | (no body) | `PUT .../private-vulnerability-reporting` | enabled (public repos only) |
+| Secret scanning on | `security_and_analysis.secret_scanning.status` | `PATCH /repos/{o}/{r}` | `enabled` (public repos only) |
+| Secret scanning push protection on | `security_and_analysis.secret_scanning_push_protection.status` | `PATCH /repos/{o}/{r}` | `enabled` (public repos only) |
 
 ```bash
 OWNER=<your-org>; REPO=<repo>
@@ -75,11 +77,20 @@ if [ -z "$(gh api "repos/$OWNER/$REPO" --jq '.description // ""')" ]; then
   gh api -X PATCH "repos/$OWNER/$REPO" -f description="$DESC"
 fi
 
-# Private vulnerability reporting (empty-body PUT): public, active, non-fork repos only.
+# Public, active, non-fork repos only: private vulnerability reporting (empty-body PUT), then
+# secret scanning + push protection.
 if [ "$(gh api "repos/$OWNER/$REPO" \
       --jq '.visibility == "public" and (.archived or .fork | not)')" = true ]; then
   gh api -X PUT "repos/$OWNER/$REPO/private-vulnerability-reporting"
   gh api "repos/$OWNER/$REPO/private-vulnerability-reporting" --jq .enabled   # expect: true
+
+  gh api -X PATCH "repos/$OWNER/$REPO" --silent --input - <<'JSON'
+{"security_and_analysis": {
+  "secret_scanning": {"status": "enabled"},
+  "secret_scanning_push_protection": {"status": "enabled"}}}
+JSON
+  gh api "repos/$OWNER/$REPO" --jq '.security_and_analysis
+    | .secret_scanning.status, .secret_scanning_push_protection.status'   # expect: enabled, twice
 fi
 ```
 
@@ -97,6 +108,13 @@ fi
 > - **Personal account:** [Settings → Code security](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-user-account-settings/managing-security-and-analysis-settings-for-your-personal-account)
 >   has per-feature defaults for new repos. It is UI-only, with no REST endpoint. The docs don't
 >   list which features it covers, so look for private vulnerability reporting on the page itself.
+
+> **Secret scanning and push protection apply to the same repos.** Scanning raises an alert for a
+> known credential format anywhere in the git history; push protection rejects a push that contains
+> one. Both are free on public repos. Private repos need a paid GitHub security product, so the
+> settings are n/a there, and a fork is again the owner's choice. The first history scan runs in the
+> background after enabling, so an empty alert list right away doesn't mean the repo is clean. Treat
+> any alert as a leaked credential: revoke or rotate it first, then close the alert.
 
 > **SHA-pinning is a Layer-1 default — it blocks, not warns.** Every third-party action should be
 > pinned to a full commit SHA (with a `# vX.Y.Z` trailing comment): a moved or compromised tag
@@ -323,8 +341,10 @@ rulesets are counted, e.g. `DEL,NFF,PR (+1)`) — use `--deep --json` for full m
 detail, or re-fetch a single ruleset's full body directly to compare its `rules`/`bypass_actors`
 against a class template: `gh api "repos/$OWNER/$REPO/rulesets/RULESET_ID"`.
 
-Two Layer-1 settings appear only under `--deep`: private vulnerability reporting (the `PRIVVULN`
-column, `n/a` on private and archived repos) and the description (`--deep --json`, `.description`).
+Some Layer-1 settings appear only under `--deep`: private vulnerability reporting (the `PRIVVULN`
+column, `n/a` on private and archived repos), secret scanning and push protection (`SECSCAN` and
+`PUSHPROT`, `n/a` on private repos without the paid product, and on any repo the token doesn't
+administer), and the description (`--deep --json`, `.description`).
 
 ## Apply — create or update a repo's `main` ruleset
 
@@ -352,7 +372,7 @@ Delete: `gh api -X DELETE "repos/$OWNER/$REPO/rulesets/RULESET_ID"`.
   never blanket-delete, or a naive apply loop silently drops Copilot review.
 - **Visibility flip** → move the repo between classes and re-apply (a public repo shouldn't stay
   on B/C; a private one shouldn't carry A). **Going public** also means turning on private
-  vulnerability reporting, which the API refused while the repo was private: re-run that step of
-  the Layer-1 apply after the flip.
+  vulnerability reporting, secret scanning and push protection, which were n/a while the repo was
+  private: re-run the public-repo step of the Layer-1 apply after the flip.
 - **New repo** → apply the Layer-1 baseline (SHA-pinning enabled up front — no existing workflows
   to break) + the right class ruleset; record its class in your own inventory, not here.
