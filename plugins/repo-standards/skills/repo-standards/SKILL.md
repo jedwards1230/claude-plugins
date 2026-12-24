@@ -1,6 +1,6 @@
 ---
 name: repo-standards
-description: Preferred GitHub repository standards — repo settings baseline (wiki/projects off, auto-delete merged branches, SHA-pinned actions, Dependabot security updates, private vulnerability reporting and secret scanning on public repos), branch-ruleset classes, Dependabot version-updates config, the README/CONTRIBUTING/AGENTS.md doc split (AGENTS.md canonical, legacy CLAUDE.md migrated), and a lightweight tier for content/asset/config repos, all audited/applied with `gh`. Use when asked to "standardize a repo", "set up branch protection", "apply repo rulesets", "audit repo settings", "protect main", "turn off the wiki/projects", "enable Dependabot", "enable private vulnerability reporting", "turn on secret scanning", "enable push protection", "add a dependabot.yml", "set up dependency updates", "check the dependabot labels exist", "why are Dependabot PRs unlabeled", "add a CONTRIBUTING", "add an AGENTS.md", "migrate CLAUDE.md to AGENTS.md", "should AGENTS.md or CLAUDE.md be canonical", "classify a repo as lightweight", or to classify a repo as public/private-infra/scratch.
+description: Preferred GitHub repository standards for settings, branch rulesets, SHA-pinned actions, Dependabot, private vulnerability reporting, secret scanning, push protection, lightweight tiers, root docs, progressive agent context and QA by surface. Use for requests to standardize a repo, audit repo settings, protect main, disable wiki/projects, check Dependabot labels or unlabeled PRs, set up dependency updates, classify a repo, add CONTRIBUTING or AGENTS.md, migrate CLAUDE.md, organize docs/ for agents, or audit testing and visual QA standards. Not for writing individual tests or CI workflows.
 ---
 
 # repo-standards
@@ -32,7 +32,7 @@ anything to build, test, or version?** No → lightweight.
 
 | Still applies | Waived |
 |---|---|
-| Layer-1 settings baseline · Dependabot security · a Class-C-shaped `main` ruleset (block deletion + non-fast-forward, no PR) · SHA-pinning, for whatever workflows exist | Docs split (CONTRIBUTING.md + `AGENTS.md`'s import line) · Knowledge base · Dependabot version updates (`dependabot.yml` and its labels) |
+| Layer-1 settings baseline · Dependabot security · a Class-C-shaped `main` ruleset (block deletion + non-fast-forward, no PR) · SHA-pinning, for whatever workflows exist | Docs split · Knowledge base · Verification strategy · Dependabot version updates (`dependabot.yml` and its labels) |
 
 Lightweight is not a 4th ruleset class — it pairs with the existing **Class C** shape and
 additionally waives the docs split and version updates.
@@ -238,57 +238,26 @@ It drifts silently after the fact, too — a label deleted months later re-break
 The audit script's **`DEPLBL`** column re-checks conformance on every run (`ok` / `miss:a,b` /
 `n/a`); see [Audit](#audit--whats-live-vs-the-standard).
 
-## Repo docs — README / CONTRIBUTING / AGENTS.md
+## Documentation and QA (full tier)
 
-Beyond settings and rulesets, a repo's root docs each own a distinct, non-overlapping job:
-`README.md` for users, `CONTRIBUTING.md` for contributors (build/test/lint + PR/release flow), and
-**`AGENTS.md`** — the single canonical agent file, read by every agent tool — for working *in* the
-code (gotchas, invariants, codebase-unique run/ops commands only). Lightweight-tier repos are exempt
-from this split — a README is still encouraged, but CONTRIBUTING.md and the import line are not
-required.
+Keep the README user-facing, CONTRIBUTING about contribution workflow and AGENTS.md a short
+map. Keep safety rules visible; load deeper guidance by task, not by eager import. Use the
+relevant reference before applying or auditing each part:
 
-- **`AGENTS.md` carries `@CONTRIBUTING.md`** on the line after its H1. Claude Code **≥ 2.1.277**
-  reads `AGENTS.md` natively and expands `@` imports in it; `.claude/rules/` keeps loading alongside.
-- **A repo has no `CLAUDE.md`.** By default Claude Code ignores `AGENTS.md` whenever a `CLAUDE.md`,
-  `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or any parent, so a repo
-  `CLAUDE.md` is legacy: `git mv` it to `AGENTS.md`, or, if it is only a wrapper importing
-  `AGENTS.md`, delete it and move its other imports into `AGENTS.md`.
-- **Nested checkouts:** anyone whose checkouts sit under a directory with its own `CLAUDE.md` sets
-  Project instructions to `claude-md-and-agents-md` (`/config`, or
-  `pluginConfigs."cc-plugin-agents-md@builtin".options.instructionFiles`) so both load.
-- **Docs point at `AGENTS.md`.** A stray reference to a repo `CLAUDE.md` is a finding.
-- **Repos that deploy into `$HOME`** (yadm, bare-git or stow-style dotfiles): never put `AGENTS.md`
-  or `CONTRIBUTING.md` at the repo root. It lands in the home directory, where agents load it as a
-  parent instruction file for every session below it. If one is needed, put it in `.github/`.
+| Task | Standard |
+|---|---|
+| Split root files, migrate legacy CLAUDE.md, handle nested checkouts or dotfiles | [Root docs](references/repo-docs.md) and the AGENTS / CONTRIBUTING templates in `templates/` |
+| Route to focused docs, preserve invariants, decisions and authority boundaries | [Knowledge base](references/knowledge-base.md) |
+| Choose checks, assess visual QA or distinguish documented checks from real gates | [Verification](references/verification.md) |
 
-**`references/repo-docs.md`** is the full standard: the ownership table, the loading rules, the
-shape and the legacy-`CLAUDE.md` migration, the anti-duplication rules (the build/test/lint-only
-over-trim trap), the `CONTRIBUTING.md` baseline + its conditional-block table (paired with
-`templates/CONTRIBUTING.template.md`), and the step-by-step apply procedure. Read it before adding
-or auditing a repo's docs.
-
-## Knowledge base — the agent map + docs/
-
-Below the root docs sits the knowledge-base standard, which applies to `AGENTS.md` ("the map"): the map is a **map, not a manual**
-(~100-line budget; `@CONTRIBUTING.md` always eager-imported plus at most one more high-leverage
-import; everything else routed lazily; every `docs/` file reachable from the map, and **routed
-exclusively** — nothing inlined in the map that also lives in a routed doc). Spend the budget on
-what the code cannot say: the map carries a **gotchas** section (the highest-value content — traps
-the codebase teaches you wrong) and a numbered **invariants** section ("violations are bugs"),
-while layout/stack/build detail that an agent could reconstruct by reading the repo stays out.
-Standard-tier repos carry a minimum `docs/` (`PRD.md` **or** `CONTRACT.md` as the in-repo
-requirements source of truth, plus `TESTING.md`) that **cites enforcing artifacts** — schemas,
-golden files, named tests — rather than paraphrasing them. The map also declares the boundary
-between agent-local memory, the repo, and any shared knowledge base. Infra repos add an
-**authority-boundary** table (gated-pipeline / drift-report / GitOps archetypes), and component
-depth lives in **hub-and-spoke** package docs updated in the same PR. Lightweight-tier repos are
-exempt.
-
-**`references/knowledge-base.md`** is the full standard (paired with
-`templates/AGENTS.template.md`). Read it before writing or auditing a repo's agent file or its
-`docs/` layout.
+Default to `docs/overview.md`, `docs/architecture.md` and `docs/testing.md`. Require the answers,
+not a filename, length or rigid tree. Keep existing equivalents. Never place AGENTS.md or
+CONTRIBUTING.md at the root of a repo that deploys into `$HOME`; use `.github/` if needed.
 
 ## Audit — what's live vs the standard
+
+Use the read-only `repo-standards-auditor` agent for content review, not just the settings
+script. It reports documentation health, verification readiness and enforcement separately.
 
 `scripts/repo-standards-audit.sh` is a portable audit helper — no monorepo assumptions, no
 hardcoded owner/org, works against any repo you point it at (a `gh`-authenticated slug or a

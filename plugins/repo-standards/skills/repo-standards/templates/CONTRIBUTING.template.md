@@ -11,15 +11,8 @@ HOW TO USE
 - Delete this comment block before committing.
 
 RULES (see references/repo-docs.md — README / CONTRIBUTING / AGENTS.md)
-- This file is the SINGLE canonical home for build/test/lint + the PR/release process.
-- It states ONE set of rules for all contributors (human or agent). No "for AI agents"
-  section, and no distinction between humans and agents anywhere.
-- AGENTS.md @imports this file, not the reverse; any pointer to agent guidance names
-  AGENTS.md, never a repo CLAUDE.md (the repo has none).
-- AGENTS.md must NOT duplicate the build/test/lint block — delete it there.
-- AGENTS.md carries `@CONTRIBUTING.md` immediately after its H1 title (H1 stays first, NOT
-  the import). That import is the single reference between the files.
-- README links here with a short `## Contributing` section.
+- One workflow for all contributors. Link here from README and the agent map.
+- Adjust paths for .github/ or existing guides. Document checks once, not in every file.
 -->
 
 # Contributing to \<REPO\>
@@ -32,20 +25,19 @@ RULES (see references/repo-docs.md — README / CONTRIBUTING / AGENTS.md)
 <!-- [conditional: repo has a .devcontainer/] -->
 The repository ships a devcontainer (`.devcontainer/`) with the full toolchain preinstalled — opening the repo in it is the quickest way to get a working environment.
 
-## Build, test & lint
+## Checking changes
 
-```bash
-<canonical build / test / lint / format commands, copied verbatim from CI so they match exactly>
-```
+Use the [testing guide](docs/testing.md) to choose checks for each affected surface.
+Report what you tried, the result and anything you couldn't verify.
 
 ## Documentation
 
-Keep documentation current as part of the change, not as a follow-up — update the README and any affected docs in the same PR.
+Update affected guides, component docs and task links in the same PR.
 <!-- Optional: repo-specific update triggers, e.g. "a new env var → `docs/configuration.md`; a new endpoint → `docs/api.md`." -->
 
 ## Before you open a PR
 
-- Make sure all CI checks pass locally first — run the formatter, linter, and tests.
+- Run the relevant local checks. Identify any checks that only run in CI.
 <!-- [conditional: repo has .pre-commit-config.yaml] -->
 - Run `pre-commit run --all-files` (this repo uses pre-commit hooks).
 <!-- [conditional: a blocking Stop hook gates commits locally] -->
@@ -61,10 +53,10 @@ Keep documentation current as part of the change, not as a follow-up — update 
 ## Pull requests
 
 - Open the PR against `main`.
-- Every PR runs CI. Resolve **all** review threads before the PR is merged.
+- Resolve **all** review threads before merging.
 <!-- [conditional: repo runs an automated PR review (e.g. a Claude review workflow) on pull requests] -->
 - An automated code review runs on each PR; address and resolve its threads like any other review.
-- A PR can be merged once CI is green and all review threads are resolved.
+<!-- State actual required checks and approvals, if any, from the live ruleset. -->
 
 ## Releases
 

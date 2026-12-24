@@ -14,6 +14,10 @@ Plugins with personal or homelab-specific conventions are maintained separately 
 Browse [`plugins/`](plugins/) for what's available; for example, [`animated-short`](plugins/animated-short/)
 makes short narrated animated films (explainers, stories, promos) from one round of questions.
 
+[repo-standards](plugins/repo-standards/skills/repo-standards/SKILL.md) covers GitHub settings,
+[task-based documentation](plugins/repo-standards/skills/repo-standards/references/knowledge-base.md)
+and [how to check changes](plugins/repo-standards/skills/repo-standards/references/verification.md).
+
 ## Development
 
 From a local clone:

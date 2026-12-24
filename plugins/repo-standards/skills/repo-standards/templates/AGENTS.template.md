@@ -1,29 +1,23 @@
 <!--
 The canonical agent file's shape (see references/repo-docs.md). Copy this to the repo root
 as AGENTS.md (or to .github/ if the repo deploys into $HOME, e.g. dotfiles); the repo has no
-CLAUDE.md. Claude Code >= 2.1.277 reads AGENTS.md and expands the @CONTRIBUTING.md import
-below; other agent tools see it as a pointer to that file.
+CLAUDE.md. Adjust relative links for .github/ and the actual guides. Keep critical safety
+rules here. Delete unused sections.
 
 Delete this comment block before committing.
 -->
 
 # AGENTS.md
 
-@CONTRIBUTING.md
+**<repo-name>** — <one sentence orienting a new contributor>.
 
-Guidance for coding agents working in this repository.
+## Where to start
 
-## What this is
-
-**<repo-name>** — <one-paragraph purpose: what it is, what it is not, and its one
-most important relationship to a sibling repo or system, if any>.
-
-Full requirements: [`docs/PRD.md`](docs/PRD.md) <!-- or docs/CONTRACT.md — pick one; see
-references/knowledge-base.md -->. Read it before structural changes.
-[`docs/TESTING.md`](docs/TESTING.md) holds the test strategy.
-<!-- One routing line per additional docs/ file. Every file under docs/ must be reachable
-     from this map. At most ONE extra @import above (beyond CONTRIBUTING) — and only for a
-     doc that pays for its tokens on nearly every task. -->
+- Changing behavior or scope → [Overview](docs/overview.md)
+- Moving responsibilities or data between components → [Architecture](docs/architecture.md)
+- Choosing checks for a change → [Testing](docs/testing.md)
+- Preparing a PR or release → [Contributing](CONTRIBUTING.md)
+<!-- Route other tasks to their guides. A guide can link to narrower procedures. -->
 
 ## Gotchas
 
@@ -59,12 +53,10 @@ references/knowledge-base.md -->. Read it before structural changes.
 - **<convention>**: <the judgment call this repo makes consistently — config-over-hardcode,
   visible-artifacts-over-hidden-state, etc.>
 
-## Commands
+## Knowledge boundaries
 
-```bash
-<run/serve/demo commands unique to this codebase — build/test/lint live in CONTRIBUTING.md
-and arrive via the @import; do not restate them here>
-```
+Keep durable decisions and gotchas here in the repo, not just in local session memory.
+<!-- If applicable, identify the shared home for cross-repo guidance. -->
 
 ## Layout
 
