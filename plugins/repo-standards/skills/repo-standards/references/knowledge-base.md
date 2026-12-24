@@ -1,78 +1,54 @@
-# Knowledge base — the agent map + the docs/ minimum
+# Knowledge base — route by task
 
-`repo-docs.md` owns the root docs' *split* (who owns what prose). This standard owns what sits
-underneath: how the **canonical agent file** routes into the repo's knowledge base, and the minimum
-`docs/` a standard-tier repo carries. Lightweight-tier repos are exempt (same litmus as the docs
-split).
-
-Throughout this file, "the map" means that canonical agent file, **`AGENTS.md`** (`repo-docs.md`
-covers how Claude Code loads it and how to migrate a legacy `CLAUDE.md`).
-
-The goal is agent-operability: an agent's working context is scarce, so the map must be a small,
-stable entry point that *routes* to depth, loaded lazily — never a manual that front-loads everything.
+For full-tier repos, keep durable context in the checkout. See [root file roles](repo-docs.md)
+for loading and migration, and [verification](verification.md) for QA. Lightweight repos are exempt.
 
 ## The map is a map, not a manual
 
-- **Line budget: ~100 lines.** Over ~150 is an audit finding. A map that keeps growing is absorbing
-  content that belongs in a `docs/` file or a package doc — route to it instead.
-- **Hybrid loading — eager imports plus a lazy index.** Two tiers, chosen deliberately:
-  - **Eager (`@import`)**: `@CONTRIBUTING.md` always (placement rule in `repo-docs.md`), plus **at
-    most one** repo-specific doc that pays for its tokens on nearly every task — e.g. a fork-policy
-    doc in a fork, a QA/verification catalog in a UI repo. Two eager imports is the ceiling; wanting
-    a third means one of them belongs in the index. The imports sit in `AGENTS.md`, right after
-    its H1.
-  - **Lazy (the map index)**: everything else is a routing line — *"Full requirements:
-    `docs/PRD.md`. Read it before structural changes."* — loaded only when the task needs it.
-- **Every file under `docs/` must be reachable from the map.** An unrouted doc is invisible to an
-  agent that starts from the map — it will re-derive (or contradict) what the doc already says.
-  One routing line per doc, or one line for a directory of same-shaped docs ("design history in
-  `docs/design/`").
-- **What the map body owns**: a one-paragraph purpose, the **gotchas block** (below), the invariants
-  block (below), the authority boundary (below, infra repos), the routing index, and codebase-unique
-  run/ops commands (per `repo-docs.md`). **What it must not absorb**: package-by-package detail
-  tables that restate package docs, env-var references, schema listings, TODO lists — each of those
-  is a `docs/` file or package doc the map routes to.
-- **Spend the budget on what the code can't say.** The single best test for a map line: *could an
-  agent reconstruct this by reading the repo?* Layout, tech stack, build commands, and API
-  signatures all fail that test — the code already says them, and a stale copy in the map is worse
-  than no copy. Gotchas, invariants, and design rationale pass it. Most of the ~100 lines should go
-  to those, not to orientation.
-- **Route exclusively, not just completely.** Content that lives in a routed `docs/` file must not
-  also be inlined in the map. Duplication is paid for on every task *and* drifts: the two copies
-  diverge silently, and a back-pointer ("full rationale in X") outlives the move that made it false.
-  One home per fact; the other place gets a route.
+Start from [the AGENTS.md template](../templates/AGENTS.template.md). Keep the purpose, critical
+safety rules, gotchas, numbered invariants and applicable authority boundaries visible immediately.
+Aim for about 100 lines, not a quota. If the map grows, move procedures out, not safety rules.
 
-Template: `../templates/AGENTS.template.md` — a filled-shape skeleton of the above.
+- **Route by task.** “Changing sync → `docs/hub.md`; testing reconnects →
+  `docs/testing/network.md`” tells a reader what to open and what to skip. Use normal links,
+  including a route to CONTRIBUTING before preparing a PR. No eager imports by default.
+- **Make every maintained guide reachable.** Direct links, a topic page linking to narrower
+  guides, or a specific directory route for a uniform collection all work. A bare “see docs/”
+  does not. Don't require an index that just repeats the map.
+- **One home per fact.** Link instead of copying. Prefer the real schema, named test, workflow,
+  fixture or package doc over a second description. Explain the decisions they can't show.
+  Keep component internals with the component. Update affected docs and links in the same PR.
+- **Try a cold start.** Pick a representative change. Starting at the map with no chat history,
+  can a contributor find the relevant constraint, check and expected result without reading
+  unrelated guides? If not, fix the route or split the mixed topic.
 
-## Minimum docs/ (standard tier)
+## Focused documents
 
-| Doc | Job |
+**Require the first three answers, not exact filenames or a minimum length.** Default to three
+short, distinct pages under `docs/`. A few sentences, a diagram or a table can be the entire
+page. For a small repo, link directly to existing focused sections if separate pages would
+only repeat them. Say which sections suffice and why. Never create empty headings to pass an audit.
+
+| Suggested path under `docs/` | What belongs here |
 |---|---|
-| `docs/PRD.md` **or** `docs/CONTRACT.md` | requirements source of truth (pick one — see below) |
-| `docs/TESTING.md` | how to *prove* a change: test layers → what CI runs when, the bootable/demo path, an "explicitly avoid" anti-pattern list |
-| `docs/design/` *(optional)* | dated design docs / ADRs for decisions too big for a PR description |
+| `overview.md` | Who relies on this, what outcome matters and what is deliberately out of scope? |
+| `architecture.md` | How does a change or request flow through the system? Which boundary or decision matters, and why? |
+| `testing.md` | Which checks apply to each changed surface, what should happen and what can't they establish? |
+| `development.md` | Nontrivial setup, running locally and debugging |
+| `reference.md` | Interfaces consumers rely on: config, API, schema, metrics or exit codes |
+| `operations.md` | Deployment, health checks, recovery and troubleshooting |
+| `security.md` | Trust boundaries, assumptions and threat model |
+| `features/`, `testing/`, `decisions/` | Independent behavior, detailed verification procedures or historical decisions |
 
-- **PRD vs CONTRACT — pick one, not both.** A **PRD** when requirements are outcome-shaped: users,
-  jobs, scenarios, non-goals — the doc answers *"what should this do and for whom."* A **CONTRACT**
-  when the repo's primary consumers are programs or other repos and requirements are
-  interface-shaped: env vars, schemas, wire formats, exit codes, column names — numbered sections
-  (`§2.14`) so code review and other docs can cite clauses precisely. If a repo genuinely needs
-  both, the CONTRACT is the source of truth and the PRD cites it — never two parallel authorities.
-- **The requirements source of truth lives in the repo it governs.** Never in an umbrella or
-  sibling repo: an agent that clones only this repo must be able to reach its own requirements. An
-  umbrella repo may hold a *copy or summary* that links here — not the original.
-- **Small-repo escape hatch**: a repo whose CONTRIBUTING testing section already fully covers
-  verification may skip `docs/TESTING.md` until it outgrows that; a thin adapter whose "product"
-  is one README paragraph may skip the PRD. The escape hatch is for genuinely small repos — not
-  for deferring the write-up in a repo that already has nontrivial behavior to specify.
-- **Prefer executable ground truth over prose that restates it.** Where a requirement is already
-  enforced by an artifact — a schema file, a golden/fixture file, a named test, a JSON Schema, an
-  exit-code table under test — the doc should *cite that artifact* rather than paraphrase its
-  content. A CONTRACT clause reading "wire format per `schema/event.json`, enforced by
-  `TestEventRoundTrip`" cannot drift from the code; the same clause spelled out in prose can, and
-  eventually will. Same for `TESTING.md`: name the real test files and CI job names instead of
-  describing layers abstractly. Prose earns its place where there is no artifact — intent,
-  rationale, non-goals, what was deliberately rejected.
+Add depth only where needed. Prefer lowercase kebab-case for new pages; keep conventional
+root filenames. Split by independent use, not size: browser setup can move out of the testing
+matrix even if it's short. Keep current behavior separate from proposals and history.
+
+When migrating, inventory the answers first. An existing PRD may cover intent **and** design;
+a CONTRACT may be a useful interface reference alongside it. Keep useful names and stable
+anchors. If splitting, update inbound links and numbered citations rather than blindly renaming
+or discarding requirements. A public schema can be authoritative for its format without
+explaining why that format exists.
 
 ## What belongs in the repo at all
 
@@ -129,7 +105,7 @@ from style/conventions: breaking one is a defect even if every test passes.
 - Typical sources: architectural layering ("app consumes the SDK only through the typed contract"),
   security properties ("no bare `kind: Secret` manifests"; "three-layer allowlist stays intact"),
   data-safety ("journals are never deleted, only archived"), compatibility ("wire format changes
-  require a CONTRACT § update first").
+  require a reference update first").
 - Keep it to **≤ 7 entries**. Ten invariants is a policy doc the map should route to; the section
   holds only the ones worth paying context for on every task.
 

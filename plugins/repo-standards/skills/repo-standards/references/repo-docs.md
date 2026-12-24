@@ -2,14 +2,14 @@
 
 Beyond settings and rulesets, a repo's root docs each own a distinct job. Keep them
 non-overlapping. (This file owns the *split* between the root docs; `knowledge-base.md` owns
-what sits underneath — the agent map, the `docs/` minimum, invariants, authority boundaries,
-and hub-and-spoke package docs.)
+what sits underneath — the agent map, focused guides, invariants and authority boundaries.
+[Verification](verification.md) covers testing and evidence.)
 
 | File | Audience / job | Owns |
 |------|----------------|------|
 | `README.md` | users / consumers | what it is, install/quickstart/usage, badges, license, a short `## Contributing` link |
-| `CONTRIBUTING.md` | anyone contributing (human **or** agent) | prerequisites, **build/test/lint**, before-you-open-a-PR, branching/commits, PR flow, releases, doc upkeep |
-| `AGENTS.md` | every coding agent, any vendor (Claude Code included) | **gotchas and invariants first**, design rationale, non-obvious layout, conventions that differ from tool defaults, and only **codebase-unique** commands (run/serve, deploy/musl, single-package test) |
+| `CONTRIBUTING.md` | contributors | prerequisites, links to setup and checks, PR workflow, release and doc upkeep |
+| `AGENTS.md` | coding agents | gotchas, invariants, authority limits and task-based links to deeper context |
 
 `AGENTS.md` is the **single canonical agent file** — "the map" that `knowledge-base.md`
 describes. A repo has **no `CLAUDE.md`** (nor `.claude/CLAUDE.md`): one file, read by every
@@ -39,19 +39,10 @@ shadowing check and stay `CLAUDE.md`. There is no `AGENTS.local.md`.
 
 ## The shape
 
-`AGENTS.md` carries the import on the line right after its H1 — see
-`../templates/AGENTS.template.md`:
-
-```markdown
-# AGENTS.md
-
-@CONTRIBUTING.md
-
-…purpose, gotchas, invariants, routing index, run/ops commands…
-```
-
-The `@CONTRIBUTING.md` line injects the whole contributing doc into Claude Code's context;
-other agent tools see a one-line pointer to the same file, which they can open.
+Use ordinary relative links with task cues, as in [the map template](../templates/AGENTS.template.md).
+For example: `Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md).` Use the actual
+relative path in the target repo. An `@` import loads the whole file in Claude Code even for
+unrelated tasks; don't require it or depend on other tools expanding it.
 
 > **Don't symlink `CLAUDE.md` → `AGENTS.md`.** Claude Code's Edit and Write tools refuse to
 > write through the symlink, so agents can't maintain the file they load.
@@ -61,8 +52,8 @@ other agent tools see a one-line pointer to the same file, which they can open.
 - **`CLAUDE.md` holds the canonical content** (no `AGENTS.md`): `git mv CLAUDE.md AGENTS.md`,
   retitle the H1 `# AGENTS.md`, and fix any doc that pointed at the old name.
 - **`CLAUDE.md` is a thin wrapper** (`@AGENTS.md` + `@CONTRIBUTING.md` over an existing
-  `AGENTS.md`): delete it and move its imports, minus `@AGENTS.md`, into `AGENTS.md` right
-  after the H1. Fold any Claude-Code-specific lines it held into `AGENTS.md` too.
+  `AGENTS.md`): preserve critical rules in the map, turn other imports into task links, then
+  delete the wrapper. Do the same for existing eager imports when migrating a canonical file.
 - **`.claude/CLAUDE.md`**: same treatment — merge it into the root `AGENTS.md` and delete it.
 
 ## Repos that deploy into `$HOME`
@@ -73,31 +64,24 @@ of a stow package): it lands in `~`, and agents load it as a parent instruction 
 session below it, in every unrelated project.
 
 - These repos are usually lightweight tier, so neither file is required. If one is needed, put it in
-  `.github/`. `@CONTRIBUTING.md` still resolves there, because imports are relative to the importing
-  file. The trade-off: Claude Code doesn't load `.github/AGENTS.md` at session start, only when it
+  `.github/`. Adjust links to root docs to start with `../`. Claude Code doesn't load
+  `.github/AGENTS.md` at session start, only when it
   reads a file in `.github/`, so point to it from the README.
 - A tracked `.claude/CLAUDE.md` is the user-level `~/.claude/CLAUDE.md`, not a legacy repo file.
   Leave it where it is; the migration above doesn't apply.
 
 ## Rules that keep them from drifting back into duplication
 
-- **`AGENTS.md` carries the import(s), immediately after its H1 title** — the H1 stays the first
-  line; the import(s) are the next content line(s), NOT above the title. That import is the *only*
-  link between the two files; `AGENTS.md` does **not** restate build/test/lint (delete that block —
-  don't leave a "see CONTRIBUTING.md" pointer; the import already injects it).
-- **Delete the build/test/lint duplication *only* — keep run/serve/deploy/ops commands.**
-  `AGENTS.md` still owns codebase-unique *operational* commands: how to run/serve/deploy the
-  thing, run a single package's tests, requeue a job, exec into the daemon. Litmus: a "how do I
-  **build/test/lint before a PR**" command moves to CONTRIBUTING; a "how do I **run/operate** this
-  code" command stays. Deleting the whole `## Commands` section is a common over-trim — e.g. an ops
-  repo lost its `ansible-playbook --limit/--tags/--check` and cluster-ops examples along with the lint
-  block and drew a blocking review.
+- **Route, don't erase.** Move detailed run, serve, deploy and debug commands to the relevant
+  guide before trimming the map. Preserve unique examples and safety constraints. Don't duplicate
+  build/test/lint blocks between the map, contributor guide and testing guide.
 - **Docs point at `AGENTS.md`, never at a repo `CLAUDE.md`.** The repo has no `CLAUDE.md`, so a
   "see CLAUDE.md for X" pointer in README, CONTRIBUTING, `AGENTS.md` or `docs/**` is stale — repoint
   it at `AGENTS.md`. (A bare filename in a changelog/files-touched manifest is a record, not a
   pointer, and is fine. So is a mention of the user-level `~/.claude/CLAUDE.md`.)
-- **`CONTRIBUTING.md` is the single canonical home** for build/test/lint and the PR/release process.
-  Copy commands **verbatim from CI** — never invent them.
+- **`CONTRIBUTING.md` owns the contribution process.** Link to the verification strategy and
+  detailed setup. Keep commands in one place; check them against real scripts and workflows.
+  Distinguish local equivalents, CI-only jobs and actual merge gates.
 - **One set of rules for all contributors.** No "for AI agents" section; never distinguish humans
   from agents anywhere.
 - **`README.md`** gets a short `## Contributing` link to CONTRIBUTING; trim contributor-only checks
@@ -117,9 +101,8 @@ Copy it to the repo root, fill the `<…>` placeholders from the repo's own CI +
 | Pull requests → automated-review line | the repo runs an automated PR review (e.g. a Claude review workflow) on pull requests |
 | Releases → variant A / B / C | A = opt-in `semver:*` label (versioned artifact); B = no versioned release (continuous-deploy / GitOps / ops); C = bespoke (describe + link the workflow) |
 
-The "Pull requests" merge line should match what the ruleset class actually enforces: Class A/B
-require a PR + **all review threads resolved** (approvals are `0`), so say *"merged once CI is green
-and all review threads are resolved"* — not "approved".
+State merge policy separately from enforcement. Class A/B require a PR and resolved threads,
+not an approval or green checks by themselves. Verify actual required contexts before claiming a gate.
 
 ## Applying to a repo
 
@@ -131,8 +114,8 @@ neither file. Otherwise follow them with two changes: create `AGENTS.md` and `CO
 1. If the repo has a `CLAUDE.md` or `.claude/CLAUDE.md`, migrate it first (see
    [Migrating a legacy `CLAUDE.md`](#migrating-a-legacy-claudemd)). Otherwise start `AGENTS.md`
    from `../templates/AGENTS.template.md`.
-2. Copy `../templates/CONTRIBUTING.template.md` → repo-root `CONTRIBUTING.md`; fill placeholders from CI + `AGENTS.md`.
-3. Add `@CONTRIBUTING.md` to `AGENTS.md` on the line **right after its H1 title** (the H1 stays first — do NOT make an import line 1).
-4. Delete the now-duplicated build/test/lint block from `AGENTS.md` — **only** that block (keep run/serve/deploy/ops commands; see the over-trim rule above).
-5. Add a `## Contributing` link to `README.md`; repoint any doc→`CLAUDE.md` pointers at `AGENTS.md`.
-6. Branch `docs/add-contributing`, Conventional + signed commit, open a PR; never merge.
+2. Adapt `../templates/CONTRIBUTING.template.md` to the real workflow. Preserve useful existing guidance.
+3. Follow [knowledge-base.md](knowledge-base.md) and [verification.md](verification.md) to map existing
+   answers, fill gaps and route tasks to the appropriate guides. Don't invent commands or results.
+4. Link CONTRIBUTING from README and the map. Repoint stale agent links and check relative paths.
+5. Use a branch, Conventional signed commit and PR; never merge.
