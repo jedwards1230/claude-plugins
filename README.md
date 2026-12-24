@@ -17,6 +17,7 @@ makes short narrated animated films (explainers, stories, promos) from one round
 [repo-standards](plugins/repo-standards/skills/repo-standards/SKILL.md) covers GitHub settings,
 [task-based documentation](plugins/repo-standards/skills/repo-standards/references/knowledge-base.md)
 and [how to check changes](plugins/repo-standards/skills/repo-standards/references/verification.md).
+For visible UI changes, [show the result in the PR description](plugins/repo-standards/skills/repo-standards/references/verification.md#visual-evidence-in-the-pr) before review, without waiting for a request.
 
 ## Development
 

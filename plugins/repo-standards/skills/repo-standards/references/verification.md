@@ -46,11 +46,36 @@ cancel, and confirm the name is unchanged, focus returns and the menu didn't cli
 this scenario if it caught a bug. Report which client was actually used: desktop WebKit at
 phone width isn't an iPhone test.
 
+## Visual evidence in the PR
+
+When a change affects what people see, **capture, inspect and embed the result in the PR
+description before requesting review**. Don't wait for someone to ask. An image in chat,
+a local path or a green browser test doesn't show reviewers the result. No screenshot is
+needed for a backend-only change with no visible effect.
+
+- Show the changed state, not just the landing screen. For a visual fix, show before and
+  after when practical. Cover affected narrow and wide layouts for responsive changes.
+  Show key interaction states or a short recording when timing matters. A terminal capture,
+  device photo or clearly labeled simulator render can be the right evidence.
+- Use representative, non-sensitive fixtures. Open the actual image or recording and inspect
+  the changed area for clipping, wrong state and private data. Use an image-capable tool or
+  reviewer if necessary. Fix defects and recapture; never publish an unchecked frame.
+- Document a working capture path and how to attach it in the testing guide. Prefer the
+  repo's approved helper or attach in the GitHub PR editor. If an upload needs a PR number,
+  start with a draft. Add short captions identifying the state and client, verify the media
+  renders in the saved description and refresh it if later pushes change the view.
+- If capture, inspection or sharing is unsafe or unavailable, say why in the PR, give
+  reproducible steps with the expected view and report what you actually verified.
+  Don't use a public image host to work around access restrictions.
+
+If the repo uses automated PR review, ask it to remind authors **in the summary only**
+when neither evidence nor a fallback is present. This is a review aid, not a merge gate.
+
 ## Reporting and enforcement
 
-In a PR, state the check, environment, observed result and what remains unverified. Include
-sanitized evidence when useful, not a mandatory artifact. For example: “Chromium, 390 px:
-Rename stayed visible; cancel restored focus. Physical phone not tested.”
+In a PR, state the check, environment, observed result and what remains unverified.
+For example: “Chromium, 390 px: Rename stayed visible; cancel restored focus.
+Physical phone not tested.”
 
 Keep three claims separate: **a procedure is documented**, **a meaningful check runs** and
 **a failing check blocks merge**. Trace each claim to its own evidence: guide, test and workflow

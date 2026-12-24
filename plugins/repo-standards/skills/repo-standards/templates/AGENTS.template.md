@@ -19,6 +19,11 @@ Delete this comment block before committing.
 - Preparing a PR or release → [Contributing](CONTRIBUTING.md)
 <!-- Route other tasks to their guides. A guide can link to narrower procedures. -->
 
+<!-- Keep for repos with a visual surface. -->
+**Visible UI change?** Without waiting to be asked, [capture and inspect](docs/testing.md)
+the changed view and embed it in the PR description before review. If unsafe or unavailable,
+explain the limitation and give reproduction steps instead.
+
 ## Gotchas
 
 <!-- The highest-value section here — usually the biggest share of the line budget. Each entry
