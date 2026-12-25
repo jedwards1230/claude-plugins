@@ -53,6 +53,11 @@ Update affected guides, component docs and task links in the same PR.
 ## Pull requests
 
 - Open the PR against `main`.
+<!-- [conditional: repo has a visual surface] -->
+- For visible changes, [capture and inspect](docs/testing.md) the affected states and layouts.
+  Embed sanitized screenshots or a short recording in the PR description before review.
+  Refresh stale captures. If that's unsafe or unavailable, give the reason, reproduction
+  steps and what you verified instead.
 - Resolve **all** review threads before merging.
 <!-- [conditional: repo runs an automated PR review (e.g. a Claude review workflow) on pull requests] -->
 - An automated code review runs on each PR; address and resolve its threads like any other review.

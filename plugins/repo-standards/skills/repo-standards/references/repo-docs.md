@@ -98,6 +98,7 @@ Copy it to the repo root, fill the `<…>` placeholders from the repo's own CI +
 | Prerequisites → devcontainer note | the repo has a `.devcontainer/` |
 | Before you open a PR → `pre-commit run --all-files` | the repo has a `.pre-commit-config.yaml` |
 | Before you open a PR → blocking-gate note | a Stop hook (or similar) blocks commits locally |
+| Agent map and Pull requests → visual evidence | the repo has a visual surface; link its [capture and attachment procedure](verification.md#visual-evidence-in-the-pr) |
 | Pull requests → automated-review line | the repo runs an automated PR review (e.g. a Claude review workflow) on pull requests |
 | Releases → variant A / B / C | A = opt-in `semver:*` label (versioned artifact); B = no versioned release (continuous-deploy / GitOps / ops); C = bespoke (describe + link the workflow) |
 

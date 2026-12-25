@@ -427,6 +427,13 @@ from test counts, or device coverage from a desktop viewport. Mark irrelevant ch
 N/A with a reason. Score the strategy's presence in 5, the usable paths in 6, and
 actual checks in 7. Don't turn one missing file into three findings.
 
+For visual surfaces, check that the agent map and PR instructions call for inspected,
+sanitized evidence in the PR description before review without prompting, or a reason
+and reproduction steps if unavailable. Trace how to capture and attach it. Missing
+guidance is a Gap; an incomplete route is Partial. No visual surface means N/A.
+A screenshot in a past PR isn't a standing instruction. Don't require a screenshot
+count, an automated reviewer or a merge gate.
+
 ### 7. Enforcement
 
 Compare claims across guides, tests, hooks, workflows and the live rules from
@@ -541,6 +548,7 @@ Notes/mismatches: <e.g. public repo on a no-PR ruleset — flag only if obvious>
 |---|---|---|---|
 | <surface, repeat per surface> | safe setup, input, check and expected result | ... | |
 | Visual QA | relevant rendered states and interactions | ... | |
+| Visual PR evidence | proactive PR instructions, safe capture, attachment and fallback | ... | |
 | Limitations | restricted checks and safe alternatives | ... | |
 | Regression guidance | test or reproducible scenario | ... | |
 

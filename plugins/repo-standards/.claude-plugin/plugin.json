@@ -1,6 +1,6 @@
 {
   "name": "repo-standards",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "GitHub repository settings, branch rulesets, Dependabot and lightweight tiers. Route agents to focused documentation and choose verification by changed surface. Includes root templates, a settings audit script and a read-only auditor for documentation health, QA readiness and enforcement.",
   "author": {
     "name": "jedwards1230"

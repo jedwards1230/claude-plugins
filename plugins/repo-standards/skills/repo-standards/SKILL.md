@@ -248,11 +248,16 @@ relevant reference before applying or auditing each part:
 |---|---|
 | Split root files, migrate legacy CLAUDE.md, handle nested checkouts or dotfiles | [Root docs](references/repo-docs.md) and the AGENTS / CONTRIBUTING templates in `templates/` |
 | Route to focused docs, preserve invariants, decisions and authority boundaries | [Knowledge base](references/knowledge-base.md) |
-| Choose checks, assess visual QA or distinguish documented checks from real gates | [Verification](references/verification.md) |
+| Choose checks, assess visual QA and PR screenshots, or distinguish checks from gates | [Verification](references/verification.md) |
 
 Default to `docs/overview.md`, `docs/architecture.md` and `docs/testing.md`. Require the answers,
 not a filename, length or rigid tree. Keep existing equivalents. Never place AGENTS.md or
 CONTRIBUTING.md at the root of a repo that deploys into `$HOME`; use `.github/` if needed.
+
+For a visible UI change, **capture, inspect and embed the result in the PR description
+before review, without waiting to be asked**. If that isn't safe or possible, explain why
+and how to reproduce the view. Put this default in the agent map and contributor workflow;
+route capture and attachment steps to the [testing guide](references/verification.md#visual-evidence-in-the-pr).
 
 ## Audit — what's live vs the standard
 
