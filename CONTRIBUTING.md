@@ -9,7 +9,7 @@ Personal Claude Code plugin marketplace. All changes go through the workflow bel
 
 ## Build, test & lint
 
-There is no compiler. CI validates JSON syntax, runs each plugin's hermetic test suites (`*.test.sh` shell tests, and `*.test.ts` mod tests through `claude plugin test`), and enforces plugin version bumps.
+There is no compiler. CI validates JSON syntax, runs each plugin's hermetic shell test suites (`*.test.sh`), and enforces plugin version bumps.
 
 ```bash
 # Validate JSON files (marketplace.json + all plugin.json) — mirrors the JSON Validation CI job
@@ -19,12 +19,19 @@ find plugins -name plugin.json -print0 | xargs -0 -I{} python3 -m json.tool {} >
 # Shell test suites — mirrors the Shell Tests CI job
 find plugins -name '*.test.sh' -exec bash {} \;
 
-# Mod tests (plugins that ship *.test.ts) — mirrors the Mod Tests CI job
-claude plugin test plugins/git-tooling
-
 # Validate plugin version bumps against main — mirrors the Plugin Version Check CI job
 ./scripts/check-plugin-versions.sh origin/main
 ```
+
+### Skill trigger evals
+
+Most plugins with skills ship evals in `plugins/<name>/evals/` that check whether a prompt loads the right skill. CI doesn't run them: each run calls a model on your own Claude credential. Run them yourself when you add a skill, change a skill's `description`, or edit its evals:
+
+```bash
+claude plugin eval plugins/<name> --ablation none --runs 2
+```
+
+Add `--case <glob>` to run only some cases. Results vary between runs, so re-run a failing case before changing the skill.
 
 ## Documentation
 
