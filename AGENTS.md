@@ -16,7 +16,7 @@ Personal Claude Code plugin marketplace. Provides specialized skills and automat
 
 ### Plugin Types
 
-1. **Skill-based plugins** (e.g., `sessions`) - Define workflows in markdown that Claude invokes via `/plugin-name` commands
+1. **Skill-based plugins** (e.g., `sessions`) - Define workflows in markdown that Claude loads by their namespaced name, `<plugin>:<skill>` (here `sessions:session-search`; you can also type `/sessions:session-search`)
 2. **Agent-based plugins** (e.g., `review-team`) - Package named agents (`.md` files under `agents/`) that Claude Code loads as specialized sub-agents; use an agent instead of a skill when the workflow is best driven autonomously (multi-step, tool-heavy, or needs its own system prompt)
 3. **Hook-based plugins** - Run shell scripts on Claude Code events (SessionStart, PostToolUse)
 
