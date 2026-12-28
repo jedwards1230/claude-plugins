@@ -96,13 +96,16 @@ inside quotes, `$(...)` and heredoc bodies are text: a commit message or PR body
 with a line starting `git push --force` doesn't prompt. If the quoting can't be
 followed to the end, every newline counts as a separator.
 
-**Known gaps**, all silent:
+**Known gaps**, all silent (the guards match common shapes; they are not a full
+shell parser):
 
 - a git command inside `$(...)`, backticks, or a heredoc fed to a shell (`bash <<EOF`)
 - a git command straight after `if`, `while`, `until`, a `case` pattern on the same
   line (`a) git push`), or an opening `(` with no space
 - the first command of a wrapped body (`bash -c 'git push --force'`)
 - a second `git commit` in a one-line command
+- a git command after a lone `&` on the same line (`sleep 1 & git push`)
+- `git` written any other way (`"git"`, `\git`, `/usr/bin/git`)
 
 The reason for the emphasis: every fail-open in these guards *is* silence, which
 is indistinguishable from a correct pass unless the exit code and stderr are
