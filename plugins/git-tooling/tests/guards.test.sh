@@ -360,7 +360,7 @@ check_push   "force-push: fallback does not join after a comment" \
 check_push   "force-push: fallback still joins a continuation" \
   "$WT_FEAT" "let x=1<<2${NL}git \\${NL} push --force" ask
 
-echo "-- several commits in one multi-line command --"
+echo "-- several commits in one command --"
 # The scan stopped at the first commit. With newlines recognised, a harmless
 # first commit would have hidden a second one that lands on the default branch.
 check_commit "commit: feature commit, then a commit in <main> must ask" \
@@ -371,6 +371,14 @@ check_commit "commit: an inline bypass covers only its own commit" \
   "$MAIN" "GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit -m a${NL}git commit -m b" ask
 check_commit "commit: inline bypass on the only commit of a multi-line command" \
   "$MAIN" "git add -A${NL}GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit -m a" silent
+check_commit "commit: one-line, a bypass covers only its own commit" \
+  "$MAIN" "GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit -m a && git commit -m b" ask
+check_commit "commit: one-line, second commit lands on the default branch" \
+  "$WT_FEAT" "git commit -m a && cd $MAIN && git commit -m b" ask
+check_commit "commit: one-line, two bypassed commits stay silent" \
+  "$MAIN" "GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit -m a && GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit -m b" silent
+check_commit "commit: one-line, two commits on a feature branch stay silent" \
+  "$WT_FEAT" "git commit -m a && git commit -m b" silent
 check_push   "force-push: inline bypass on a later line" \
   "$WT_FEAT" "git fetch${NL}GIT_TOOLING_ALLOW_FORCE_PUSH=1 git push --force" silent
 
