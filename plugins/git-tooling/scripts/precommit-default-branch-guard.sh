@@ -104,11 +104,8 @@ if git_ctx_has_opaque_construct "$command_str"; then
   opaque_ctx=1
 fi
 
-# One entry per `git commit` that needs checking. A one-line command stops at its
-# first commit. A multi-line command is a script that may commit in several
+# One entry per `git commit` that needs checking. A command may commit in several
 # places (`cd /a`, commit, `cd /b`, commit), so each of its commits is checked.
-multi_line=0
-case "$raw_command" in *$'\n'*) multi_line=1 ;; esac
 is_git_commit=0   # a `git commit` was seen, bypassed or not
 n_commits=0
 commit_tok_index=()
@@ -204,7 +201,6 @@ while [ "$i" -lt "$ntok" ]; do
         commit_dir_override[n_commits]="$seg_dir_override"
         n_commits=$((n_commits + 1))
       fi
-      [ "$multi_line" -eq 1 ] || break
     fi
   fi
   seg_start=0
