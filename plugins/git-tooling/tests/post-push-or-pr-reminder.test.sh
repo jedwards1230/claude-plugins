@@ -349,6 +349,15 @@ check "unspaced && after --dry-run still suppresses" empty
 run "$WT_FIX" "git push --dry-run;echo hi" "" "$PUSH_FIX_ERR"
 check "unspaced ; after --dry-run still suppresses" empty
 
+# A newline separates commands too: it must neither hide the push nor hand the
+# next command's flags to it.
+run "$WT_FIX" $'git add -A\ngit push' "" "$PUSH_FIX_ERR"
+check "push on a later line is seen" contains "#133"
+run "$WT_FIX" $'git push\nhead -n 5 log.txt' "" "$PUSH_FIX_ERR"
+check "a -n on the next line does not suppress" contains "#133"
+run "$WT_FIX" $'echo a\ngit push --dry-run\necho b' "" "$PUSH_FIX_ERR"
+check "a dry run on a later line still suppresses" empty
+
 run "$WT_FIX" "git push -n&&echo hi" "" "$PUSH_FIX_ERR"
 check "unspaced && after -n still suppresses" empty
 

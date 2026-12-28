@@ -86,6 +86,10 @@ expect_dir "no-space && is normalized too" \
   "$SANDBOX/repo" "$SANDBOX/wt" "cd $SANDBOX/repo&&git push"
 expect_dir "no-space || is normalized too" \
   "$SANDBOX/repo" "$SANDBOX/wt" "cd $SANDBOX/repo||git push"
+expect_dir "a newline separates commands, so the cd is honoured" \
+  "$SANDBOX/repo/nested" "$SANDBOX/wt" "cd $SANDBOX/repo"$'\n'"cd nested"$'\n'"git"
+expect_dir "a cd inside multi-line quoted text is not a directory change" \
+  "$SANDBOX/wt" "$SANDBOX/wt" "echo 'a"$'\n'"cd $SANDBOX/repo'"$'\n'"git"
 # A bare `|` is deliberately left alone, so a format string containing one does
 # not manufacture a separator (and a spurious prompt) out of an argument.
 expect_dir "a bare pipe character is not split" \
@@ -123,6 +127,42 @@ expect_unresolvable "missing payload cwd is unresolvable" \
   "" "git push"
 expect_unresolvable "payload cwd that is not a directory is unresolvable" \
   "$SANDBOX/nope" "git push"
+
+echo
+echo "git-context normalize tests"
+
+# expect_norm <name> <want> <command>   (runs of spaces are collapsed)
+expect_norm() {
+  local got
+  got="$(git_ctx_normalize "$3" | tr -s ' ' | sed 's/^ //; s/ $//')"
+  if [ "$got" = "$2" ]; then
+    pass=$((pass + 1)); printf '  ok   %s\n' "$1"
+  else
+    fail=$((fail + 1)); printf '  FAIL %s\n     want: %s\n      got: %s\n' "$1" "$2" "$got"
+  fi
+}
+
+expect_norm "one-line command: only separators are spaced" \
+  "a ; b && c || d|e \\ 'f ; g' # h" "a;b&&c||d|e \\ 'f;g' # h"
+expect_norm "newline becomes a separator"         "a ; b ;"       $'a\nb'
+expect_norm "CRLF becomes a separator"            "a ; b ;"       $'a\r\nb\r'
+expect_norm "continuation joins, even mid-word"   "git push ;"    $'git pu\\\nsh'
+expect_norm "newline in single quotes is a space" "a 'b c' ; d ;" $'a \'b\nc\'\nd'
+expect_norm "newline in double quotes is a space" 'a "b\" c" ; d ;' $'a "b\\"\nc"\nd'
+expect_norm "newline in \$'...' is a space"       "a \$'b\\' c' ; d ;" $'a $\'b\\\'\nc\'\nd'
+expect_norm "newline in \$(...) is a space"       'a "$( b )" ; c ;' $'a "$(\nb\n)"\nc'
+expect_norm "newline in backticks is a space"     'a `b c` ; d ;' $'a `b\nc`\nd'
+expect_norm "newline in a ( subshell ) separates" "( ; a ; ) ; b ;" $'(\na\n)\nb'
+expect_norm "heredoc body is kept as text"        "cat <<E a b E ; c ;" $'cat <<E\na\nb\nE\nc'
+expect_norm "a heredoc inside quotes is text"     "a 'x <<E' ; b ;" $'a \'x <<E\'\nb'
+expect_norm "# inside a word is not a comment"    "a#b 'c d' ; e ;" $'a#b \'c\nd\'\ne'
+# A PATH with no awk: the command must survive with every newline separating.
+got="$(awk() { return 127; }; git_ctx_normalize $'a \'b\nc\'' | tr -s ' ')"
+if [ "$got" = "a 'b ; c'" ]; then
+  pass=$((pass + 1)); echo "  ok   without awk every newline is a separator"
+else
+  fail=$((fail + 1)); echo "  FAIL without awk every newline is a separator (got $got)"
+fi
 
 echo
 echo "git-context has_opaque_construct tests"
@@ -183,6 +223,8 @@ expect_invocation "--work-tree separated form" yes "git --work-tree /r push" git
 expect_invocation "-C separated form"         yes "git -C /r push" git push
 # A no-space separator must not hide the invocation.
 expect_invocation "no-space separator"        yes "cd /r;git push" git push
+expect_invocation "a newline must not hide it" yes "cd /r"$'\n'"git push" git push
+expect_invocation "multi-line quoted text is data" no "gh x --body 'a"$'\n'"git push'" git push
 expect_invocation "gh pr create two-word"     yes "gh pr create --fill" gh pr create
 expect_invocation "gh pr comment is not create" no "gh pr comment 1 --body 'gh pr create'" gh pr create
 

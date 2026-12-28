@@ -60,7 +60,7 @@ command_str="$(printf '%s' "$payload" | jq -r '.tool_input.command // .tool_inpu
 #   git log --grep=commit
 #   echo "git commit"
 case "$command_str" in
-  *"git "*commit*|*"git"$'\t'"commit"*) ;;
+  *"git "*commit*|*"git"$'\t'"commit"*|*$'git\\\n'*commit*) ;;
   *) exit 0 ;;
 esac
 
@@ -89,7 +89,10 @@ esac
 # Shell separators are spaced out from their neighbours first: `cd /repo;git
 # commit -m x` (and the `&&` form) otherwise tokenizes as `cd` `/repo;git`
 # `commit`, so the `git` token the scan below looks for never exists and the
-# guard exits silently on a commit that may land on the default branch.
+# guard exits silently on a commit that may land on the default branch. Newlines
+# between commands become separators here too. The original is kept for the
+# wrapped-shell check below.
+raw_command="$command_str"
 command_str="$(git_ctx_normalize "$command_str")"
 
 # Commands that hand part of themselves to another shell (`bash -c`, `eval`) or
@@ -101,11 +104,16 @@ if git_ctx_has_opaque_construct "$command_str"; then
   opaque_ctx=1
 fi
 
-is_git_commit=0
-inline_escape=0
-git_C_path=""
-git_dir_override=0
-git_tok_index=0
+# One entry per `git commit` that needs checking. A one-line command stops at its
+# first commit. A multi-line command is a script that may commit in several
+# places (`cd /a`, commit, `cd /b`, commit), so each of its commits is checked.
+multi_line=0
+case "$raw_command" in *$'\n'*) multi_line=1 ;; esac
+is_git_commit=0   # a `git commit` was seen, bypassed or not
+n_commits=0
+commit_tok_index=()
+commit_C_path=()
+commit_dir_override=()
 case "$-" in
   *f*) glob_was_off=1 ;;
   *)   glob_was_off=0 ;;
@@ -189,11 +197,14 @@ while [ "$i" -lt "$ntok" ]; do
     # Step 4: the first non-flag token after the git-level flags is the subcommand.
     if [ "$j" -lt "$ntok" ] && [ "${toks[$j]:-}" = "commit" ]; then
       is_git_commit=1
-      git_C_path="$seg_C_path"
-      git_dir_override="$seg_dir_override"
-      git_tok_index="$git_start"
-      inline_escape="$seg_escape"
-      break
+      # An inline bypass covers only the commit it is written on.
+      if [ "$seg_escape" -eq 0 ]; then
+        commit_tok_index[n_commits]="$git_start"
+        commit_C_path[n_commits]="$seg_C_path"
+        commit_dir_override[n_commits]="$seg_dir_override"
+        n_commits=$((n_commits + 1))
+      fi
+      [ "$multi_line" -eq 1 ] || break
     fi
   fi
   seg_start=0
@@ -204,18 +215,26 @@ done
 # argument to the outer shell, so word-splitting can weld the quote characters
 # onto its first and last words and the scan above never matches `commit`.
 # Retry with quotes stripped, purely to answer "is there a gated verb in here?".
-# A wrapped command with no commit in it (`bash -c 'ls -la'`) stays silent.
+# A wrapped command with no commit in it (`bash -c 'ls -la'`) stays silent. This
+# reads the original command: with the quotes gone, the newlines inside the
+# wrapped body count as the separators they are to the inner shell.
 if [ "$is_git_commit" -eq 0 ] && [ "$opaque_ctx" -eq 1 ]; then
-  if git_ctx_has_invocation "$(printf '%s' "$command_str" | sed "s/[\"']//g")" git commit; then
+  if git_ctx_has_invocation "$(printf '%s' "$raw_command" | sed "s/[\"']//g")" git commit; then
     is_git_commit=1
+    # Its position is unknown, but opaque_ctx makes check_commit ask before
+    # using one.
+    commit_tok_index[0]=0
+    commit_C_path[0]=""
+    commit_dir_override[0]=0
+    n_commits=1
   fi
 fi
 
 [ "$is_git_commit" -eq 1 ] || exit 0
 
-# Escape hatch — honor either the hook process environment or the inline
-# assignment parsed out of command_str above.
-if [ "${GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT:-0}" = "1" ] || [ "$inline_escape" -eq 1 ]; then
+# Escape hatch from the hook process environment. The inline assignment was
+# handled above: a commit that carries it never made it into the list.
+if [ "${GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT:-0}" = "1" ]; then
   exit 0
 fi
 
@@ -231,102 +250,109 @@ asking.
 Check the target branch yourself before approving. To skip this check for one command:
   GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit ..."
 
-# A real `git commit` inside an unparseable command, or one repointed by
-# --git-dir/--work-tree, has a context we cannot establish — prompt rather than
-# resolve a directory that describes some other checkout.
-if [ "$opaque_ctx" -eq 1 ] || [ "$git_dir_override" -eq 1 ]; then
-  ask "$UNRESOLVED_REASON"
-fi
-
 cwd="$(printf '%s' "$payload" | jq -r '.cwd // empty')"
 [ -z "$cwd" ] && cwd="${PWD:-}"
 
-# The payload cwd is the SESSION's directory; it does NOT reflect a `cd` inside
-# the command (PreToolUse fires before the command runs). Rebuild the directory
-# the git invocation will actually run in from the tokens preceding it.
-prefix=""
-m=0
-while [ "$m" -lt "$git_tok_index" ]; do
-  prefix="${prefix}${toks[$m]:-} "
-  m=$((m + 1))
-done
-base_dir="$(git_ctx_resolve_dir "$cwd" "${prefix}git" || true)"
-[ -n "$base_dir" ] || ask "$UNRESOLVED_REASON"
+# check_commit <token index of `git`> <-C value> <1 if --git-dir/--work-tree>
+#
+# Asks (and exits) when that commit would land on the default branch, or when
+# that cannot be determined. Returns 0 when it is fine.
+check_commit() {
+  local tok_index="$1" C_path="$2" dir_override="$3"
 
-# `git -C path` wins over the cd context, but is resolved AGAINST it: the shell
-# puts git somewhere first, then git applies -C from there.
-target_dir="$(git_ctx_apply_dash_c "$base_dir" "$git_C_path" || true)"
-[ -n "$target_dir" ] || ask "$UNRESOLVED_REASON"
-
-repo_root="$(git -C "$target_dir" rev-parse --show-toplevel 2>/dev/null || true)"
-[ -z "$repo_root" ] && ask "$UNRESOLVED_REASON"
-
-# A detached HEAD is a KNOWN answer ("not on a branch", so not on the default
-# branch), not an unresolved one — stay silent for it.
-current_branch="$(git -C "$repo_root" symbolic-ref --short HEAD 2>/dev/null || true)"
-[ -z "$current_branch" ] && exit 0
-
-cache_dir="${CLAUDE_PLUGIN_DATA:-${CLAUDE_PLUGIN_ROOT:-$HOME/.cache/claude-git-tooling}/.cache}"
-cache_file="${cache_dir}/default-branches.json"
-
-default_branch=""
-cache_stale_seconds=86400  # 24h
-now="$(date +%s)"
-
-if [ -f "$cache_file" ] && [ -r "$cache_file" ]; then
-  entry="$(jq -c --arg root "$repo_root" '.[$root] // empty' "$cache_file" 2>/dev/null || true)"
-  if [ -n "$entry" ] && [ "$entry" != "null" ]; then
-    cached_branch="$(printf '%s' "$entry" | jq -r '.default_branch // empty')"
-    cached_at="$(printf '%s' "$entry" | jq -r '.resolved_at // 0')"
-    age=$((now - cached_at))
-    if [ -n "$cached_branch" ] && [ "$age" -lt "$cache_stale_seconds" ]; then
-      default_branch="$cached_branch"
-    fi
+  # A real `git commit` inside an unparseable command, or one repointed by
+  # --git-dir/--work-tree, has a context we cannot establish — prompt rather than
+  # resolve a directory that describes some other checkout.
+  if [ "$opaque_ctx" -eq 1 ] || [ "$dir_override" -eq 1 ]; then
+    ask "$UNRESOLVED_REASON"
   fi
-fi
 
-# Cache miss / stale — resolve on the fly and update the cache.
-if [ -z "$default_branch" ]; then
-  if ref="$(git -C "$repo_root" symbolic-ref refs/remotes/origin/HEAD 2>/dev/null)"; then
-    default_branch="${ref#refs/remotes/origin/}"
-  fi
-  if [ -z "$default_branch" ] && command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    # `gh repo view` without `-R` infers the repo from the current directory,
-    # which is the hook process's cwd, not necessarily the target repo. Run it
-    # from repo_root so the lookup matches the repo we're actually checking.
-    default_branch="$(cd "$repo_root" && gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || true)"
-  fi
-  [ -z "$default_branch" ] && exit 0
+  # The payload cwd is the SESSION's directory; it does NOT reflect a `cd` inside
+  # the command (PreToolUse fires before the command runs). Rebuild the directory
+  # the git invocation will actually run in from the tokens preceding it.
+  prefix=""
+  m=0
+  while [ "$m" -lt "$tok_index" ]; do
+    prefix="${prefix}${toks[$m]:-} "
+    m=$((m + 1))
+  done
+  base_dir="$(git_ctx_resolve_dir "$cwd" "${prefix}git" || true)"
+  [ -n "$base_dir" ] || ask "$UNRESOLVED_REASON"
 
-  # Best-effort cache write. Never fail the hook on cache write errors.
-  if mkdir -p "$cache_dir" 2>/dev/null; then
-    existing="{}"
-    if [ -f "$cache_file" ] && [ -r "$cache_file" ]; then
-      if parsed="$(jq -c . "$cache_file" 2>/dev/null)"; then
-        existing="$parsed"
+  # `git -C path` wins over the cd context, but is resolved AGAINST it: the shell
+  # puts git somewhere first, then git applies -C from there.
+  target_dir="$(git_ctx_apply_dash_c "$base_dir" "$C_path" || true)"
+  [ -n "$target_dir" ] || ask "$UNRESOLVED_REASON"
+
+  repo_root="$(git -C "$target_dir" rev-parse --show-toplevel 2>/dev/null || true)"
+  [ -z "$repo_root" ] && ask "$UNRESOLVED_REASON"
+
+  # A detached HEAD is a KNOWN answer ("not on a branch", so not on the default
+  # branch), not an unresolved one — stay silent for it.
+  current_branch="$(git -C "$repo_root" symbolic-ref --short HEAD 2>/dev/null || true)"
+  [ -z "$current_branch" ] && return 0
+
+  cache_dir="${CLAUDE_PLUGIN_DATA:-${CLAUDE_PLUGIN_ROOT:-$HOME/.cache/claude-git-tooling}/.cache}"
+  cache_file="${cache_dir}/default-branches.json"
+
+  default_branch=""
+  cache_stale_seconds=86400  # 24h
+  now="$(date +%s)"
+
+  if [ -f "$cache_file" ] && [ -r "$cache_file" ]; then
+    entry="$(jq -c --arg root "$repo_root" '.[$root] // empty' "$cache_file" 2>/dev/null || true)"
+    if [ -n "$entry" ] && [ "$entry" != "null" ]; then
+      cached_branch="$(printf '%s' "$entry" | jq -r '.default_branch // empty')"
+      cached_at="$(printf '%s' "$entry" | jq -r '.resolved_at // 0')"
+      age=$((now - cached_at))
+      if [ -n "$cached_branch" ] && [ "$age" -lt "$cache_stale_seconds" ]; then
+        default_branch="$cached_branch"
       fi
     fi
-    if updated="$(printf '%s' "$existing" | jq \
-      --arg root "$repo_root" \
-      --arg branch "$default_branch" \
-      --argjson now "$now" \
-      '. + {($root): {default_branch: $branch, resolved_at: $now}}' 2>/dev/null)"; then
-      tmp_file="$(mktemp "${cache_file}.XXXXXX" 2>/dev/null || true)"
-      if [ -n "$tmp_file" ]; then
-        if printf '%s\n' "$updated" > "$tmp_file"; then
-          mv -f "$tmp_file" "$cache_file" || rm -f "$tmp_file"
-        else
-          rm -f "$tmp_file"
+  fi
+
+  # Cache miss / stale — resolve on the fly and update the cache.
+  if [ -z "$default_branch" ]; then
+    if ref="$(git -C "$repo_root" symbolic-ref refs/remotes/origin/HEAD 2>/dev/null)"; then
+      default_branch="${ref#refs/remotes/origin/}"
+    fi
+    if [ -z "$default_branch" ] && command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+      # `gh repo view` without `-R` infers the repo from the current directory,
+      # which is the hook process's cwd, not necessarily the target repo. Run it
+      # from repo_root so the lookup matches the repo we're actually checking.
+      default_branch="$(cd "$repo_root" && gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || true)"
+    fi
+    [ -z "$default_branch" ] && return 0
+
+    # Best-effort cache write. Never fail the hook on cache write errors.
+    if mkdir -p "$cache_dir" 2>/dev/null; then
+      existing="{}"
+      if [ -f "$cache_file" ] && [ -r "$cache_file" ]; then
+        if parsed="$(jq -c . "$cache_file" 2>/dev/null)"; then
+          existing="$parsed"
+        fi
+      fi
+      if updated="$(printf '%s' "$existing" | jq \
+        --arg root "$repo_root" \
+        --arg branch "$default_branch" \
+        --argjson now "$now" \
+        '. + {($root): {default_branch: $branch, resolved_at: $now}}' 2>/dev/null)"; then
+        tmp_file="$(mktemp "${cache_file}.XXXXXX" 2>/dev/null || true)"
+        if [ -n "$tmp_file" ]; then
+          if printf '%s\n' "$updated" > "$tmp_file"; then
+            mv -f "$tmp_file" "$cache_file" || rm -f "$tmp_file"
+          else
+            rm -f "$tmp_file"
+          fi
         fi
       fi
     fi
   fi
-fi
 
-# Finally — the actual check.
-if [ "$current_branch" = "$default_branch" ]; then
-  repo_label="$(basename "$repo_root")"
-  reason="About to commit on the default branch (\`${default_branch}\`) of \`${repo_label}\`.
+  # Finally — the actual check.
+  if [ "$current_branch" = "$default_branch" ]; then
+    repo_label="$(basename "$repo_root")"
+    reason="About to commit on the default branch (\`${default_branch}\`) of \`${repo_label}\`.
 
 This repo follows a branch -> PR workflow. Consider branching first:
 
@@ -337,14 +363,15 @@ If this commit on the default branch is intentional (release chore, hotfix, etc.
 approve the prompt. To skip this check entirely on a future commit:
   GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit ..."
 
-  jq -n --arg reason "$reason" '{
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "ask",
-      permissionDecisionReason: $reason
-    }
-  }'
-  exit 0
-fi
+    ask "$reason"
+  fi
+  return 0
+}
+
+c=0
+while [ "$c" -lt "$n_commits" ]; do
+  check_commit "${commit_tok_index[$c]}" "${commit_C_path[$c]}" "${commit_dir_override[$c]}"
+  c=$((c + 1))
+done
 
 exit 0

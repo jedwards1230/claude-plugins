@@ -62,7 +62,9 @@ esac
 # Space out shell separators first: `cd /repo;git push` (and the `&&` form)
 # otherwise tokenizes as `cd` `/repo;git` `push`, the word `git` never appears,
 # and the scan below finds no invocation to gate — a silent pass on a push that
-# may land on the default branch.
+# may land on the default branch. Newlines between commands become separators
+# here too. The original is kept for the wrapped-shell check at the end.
+raw_command="$command_str"
 command_str="$(git_ctx_normalize "$command_str")"
 
 # Constructs that hand part of the command to another shell (`bash -c`, `eval`)
@@ -318,10 +320,12 @@ done
 # finds no invocation at all. Retry the invocation test with quotes stripped,
 # purely to answer "is there a gated verb anywhere in here?". If there is, its
 # directory is unknowable and we ask; if there is not (`bash -c 'ls -la'`), the
-# command stays silent rather than becoming noise.
+# command stays silent rather than becoming noise. This reads the original
+# command: with the quotes gone, the newlines inside the wrapped body count as
+# the separators they are to the inner shell.
 if [ "$non_lease_force" -eq 0 ] && [ "$targets_protected" -eq 0 ] && \
    [ "$unresolved_ctx" -eq 0 ] && [ "$opaque_ctx" -eq 1 ]; then
-  if git_ctx_has_invocation "$(printf '%s' "$command_str" | sed "s/[\"']//g")" git push; then
+  if git_ctx_has_invocation "$(printf '%s' "$raw_command" | sed "s/[\"']//g")" git push; then
     unresolved_ctx=1
   fi
 fi
