@@ -474,7 +474,9 @@ sa_sync_session() {
   while IFS= read -r tj; do
     [ -n "$tj" ] || continue
     count=$((count + 1))
-    sa_push_target "$tj" "$src" "$SA_HOST" "$project" "$session" || all_ok=1
+    # </dev/null: the loop's stdin is the target list, and ssh (or a custom
+    # command) would otherwise swallow the remaining targets.
+    sa_push_target "$tj" "$src" "$SA_HOST" "$project" "$session" </dev/null || all_ok=1
   done <<EOF
 $(jq -c '.targets[]? | select(.enabled == true)' "$SA_CONFIG" 2>/dev/null)
 EOF

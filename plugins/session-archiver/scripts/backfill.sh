@@ -143,15 +143,20 @@ for transcript in "$PROJECTS_DIR"/*/*.jsonl; do
     mirrored=$((mirrored + 1)); continue
   fi
 
-  if sa_mirror_session "$transcript" "$project" "$uuid" "$subdir"; then
-    printf '%s' "$sig" > "$state_file" 2>/dev/null || true
+  if ! sa_mirror_session "$transcript" "$project" "$uuid" "$subdir"; then
+    failed=$((failed + 1))
+    echo "  FAILED        $project/$uuid" >&2
+  elif ! { printf '%s' "$sig" > "$state_file"; } 2>/dev/null; then
+    # Without a recorded signature this session would be mirrored and pushed
+    # again on every run, so fail loudly instead of pushing.
+    failed=$((failed + 1))
+    sa_log "backfill: cannot write $state_file — not pushing $uuid"
+    echo "  FAILED        $project/$uuid (cannot write state)" >&2
+  else
     mirrored=$((mirrored + 1))
     sa_log "backfill: mirrored $uuid ($project)"
     echo "  mirrored      $project/$uuid"
     push_remote "$project" "$uuid" "$sig"
-  else
-    failed=$((failed + 1))
-    echo "  FAILED        $project/$uuid" >&2
   fi
 done
 

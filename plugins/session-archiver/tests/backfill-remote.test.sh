@@ -110,6 +110,25 @@ else
 fi
 expect "backfill does not repeat the hook's push" "" --remote
 
+# A target that reads stdin (as ssh does) must not eat the rest of the list.
+write_config inline a b
+jq '.targets[0].run = "cat >/dev/null; " + .targets[0].run' "$SESSION_ARCHIVER_CONFIG" > "$SANDBOX/c" \
+  && mv "$SANDBOX/c" "$SESSION_ARCHIVER_CONFIG"
+expect "a target that reads stdin doesn't hide the next one" "a s1,a s2,b s1,b s2" --remote
+
+# A session whose state can't be recorded would be re-pushed forever: fail instead.
+# (A directory in the state file's place blocks the write even when run as root.)
+mkdir "$SESSION_ARCHIVER_DATA/state/s3"
+echo three > "$PROJECTS/proj/s3.jsonl"
+: > "$PUSHES"
+if ! bash "$BACKFILL" --projects-dir "$PROJECTS" --remote >/dev/null 2>&1 && [ ! -s "$PUSHES" ]; then
+  pass=$((pass + 1)); echo "ok: an unwritable state file fails the run and pushes nothing"
+else
+  fail=$((fail + 1)); echo "FAIL: an unwritable state file fails the run and pushes nothing"
+fi
+rmdir "$SESSION_ARCHIVER_DATA/state/s3"
+expect "and the session is pushed once state is writable" "a s3,b s3" --remote
+
 write_config local-only a
 expect "local-only never pushes" "" --force-remote
 
