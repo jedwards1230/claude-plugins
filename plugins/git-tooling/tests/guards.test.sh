@@ -247,6 +247,126 @@ check_push   "force-push: cd <feature worktree>;git push stays silent" \
 check_commit "commit: cd <feature worktree>;git commit stays silent" \
   "$MAIN" "cd $WT_FEAT;git commit -m x" silent
 
+# === A NEWLINE IS A SEPARATOR ===============================================
+# Word-splitting eats newlines, so `echo hi<newline>git push --force` read as
+# `echo hi git push --force`: `git` was never in command position and both
+# guards exited silently. Agents write multi-line commands all the time.
+echo "-- git on a later line --"
+NL=$'\n'
+CR=$'\r'
+check_push   "force-push: --force on the second line must ask" \
+  "$WT_FEAT" "echo hi${NL}git push --force" ask
+check_push   "force-push: push on the default branch on a later line must ask" \
+  "$MAIN" "git fetch${NL}${NL}git push" ask
+check_commit "commit: commit on the default branch on a later line must ask" \
+  "$MAIN" "git add -A${NL}git commit -m x" ask
+check_push   "force-push: cd <main> then push on the next line must ask" \
+  "$WT_FEAT" "cd $MAIN${NL}git push" ask
+check_commit "commit: cd <main> then commit on the next line must ask" \
+  "$WT_FEAT" "cd $MAIN${NL}git commit -m x" ask
+# The cd is followed, not just distrusted.
+check_push   "force-push: cd <feature worktree> then push on the next line stays silent" \
+  "$MAIN" "cd $WT_FEAT${NL}git push" silent
+check_commit "commit: cd <feature worktree> then commit on the next line stays silent" \
+  "$MAIN" "cd $WT_FEAT${NL}git commit -m x" silent
+check_push   "force-push: newline right after && must ask" \
+  "$MAIN" "cd $MAIN &&${NL}git push" ask
+check_push   "force-push: CRLF line endings must ask" \
+  "$WT_FEAT" "echo hi${CR}${NL}git push --force${CR}${NL}" ask
+check_commit "commit: CRLF line endings must ask" \
+  "$MAIN" "echo hi${CR}${NL}git commit${CR}${NL}" ask
+check_push   "force-push: loop body over several lines must ask" \
+  "$WT_FEAT" "for i in 1 2; do${NL}  echo \"\$i\"${NL}  git push --force${NL}done" ask
+check_push   "force-push: if body over several lines must ask" \
+  "$WT_FEAT" "if true; then${NL}  echo a${NL}  git push --force${NL}fi" ask
+check_commit "commit: case arm over several lines must ask" \
+  "$MAIN" "case a in${NL}  a)${NL}    git commit -m x${NL}    ;;${NL}esac" ask
+# The push ends at the newline, so a later command's flags are not its flags.
+check_push   "force-push: -f on the NEXT line is not a force push" \
+  "$WT_FEAT" "git push origin feat/x${NL}rm -f old.txt" silent
+check_push   "force-push: a multi-line feature-branch flow stays silent" \
+  "$WT_FEAT" "git add -A${NL}git commit -m x${NL}git push -u origin feat/x" silent
+check_commit "commit: a multi-line feature-branch flow stays silent" \
+  "$WT_FEAT" "git add -A${NL}git commit -m x${NL}git push -u origin feat/x" silent
+
+echo "-- comments --"
+# An apostrophe in a comment must not open a quote that swallows what follows.
+check_push   "force-push: push after a comment with an apostrophe must ask" \
+  "$WT_FEAT" "# don't worry${NL}git push --force" ask
+# A backslash at the end of a comment does not continue it.
+check_push   "force-push: push after a comment ending in a backslash must ask" \
+  "$WT_FEAT" "# note \\${NL}git push --force" ask
+check_push   "force-push: a commented-out push stays silent" \
+  "$WT_FEAT" "echo hi${NL}# git push --force${NL}echo bye" silent
+check_commit "commit: a commented-out commit stays silent" \
+  "$MAIN" "echo hi${NL}# git commit -m x${NL}echo bye" silent
+
+echo "-- backslash-newline is a continuation --"
+check_push   "force-push: git \\<newline> push --force must ask" \
+  "$WT_FEAT" "git \\${NL} push --force" ask
+check_commit "commit: git\\<newline> commit must ask" \
+  "$MAIN" "git\\${NL} commit -m x" ask
+check_push   "force-push: flag on a continuation line must ask" \
+  "$WT_FEAT" "git push origin feat/x \\${NL}  --force" ask
+check_push   "force-push: continued words stay arguments (echo ... git push)" \
+  "$WT_FEAT" "echo \\${NL}git push --force" silent
+check_push   "force-push: an escaped backslash before a newline is not a continuation" \
+  "$WT_FEAT" "echo \\\\${NL}git push --force" ask
+
+# === MULTI-LINE TEXT IS DATA ================================================
+# Commit messages and PR bodies routinely quote git commands at the start of a
+# line. Treating those newlines as separators would prompt on ordinary work.
+echo "-- git commands quoted in multi-line text stay silent --"
+BODY="fix: it's \"done\"${NL}${NL}git push --force${NL}git push origin main${NL}git commit -m x${NL}# a heading"
+check_push   "force-push: heredoc commit message stays silent" \
+  "$WT_FEAT" "git commit -m \"\$(cat <<'EOF'${NL}${BODY}${NL}EOF${NL})\"" silent
+check_push   "force-push: heredoc PR body stays silent" \
+  "$MAIN" "gh pr create --title t --body \"\$(cat <<'EOF'${NL}${BODY}${NL}EOF${NL})\"" silent
+check_commit "commit: heredoc PR body stays silent" \
+  "$MAIN" "gh pr create --title t --body \"\$(cat <<'EOF'${NL}${BODY}${NL}EOF${NL})\"" silent
+check_push   "force-push: single-quoted multi-line body stays silent" \
+  "$MAIN" "gh pr create --body 'one${NL}git push --force${NL}two'" silent
+check_commit "commit: double-quoted multi-line body stays silent" \
+  "$MAIN" "gh pr create --body \"one \\\"two\\\"${NL}git commit -m x\"" silent
+check_push   "force-push: heredoc file body stays silent" \
+  "$MAIN" "cat > notes.md <<EOF${NL}${BODY}${NL}EOF" silent
+check_push   "force-push: <<- heredoc with a quoted, spaced delimiter stays silent" \
+  "$MAIN" "cat <<-\"E O\"${NL}${NL}	git push --force${NL}	E O" silent
+check_push   "force-push: two heredocs on one line stay silent" \
+  "$MAIN" "cat <<A <<'B'${NL}it's${NL}A${NL}git push --force${NL}B" silent
+# ...and the text must not hide a real command after it.
+check_push   "force-push: real push after a heredoc commit message must ask" \
+  "$WT_FEAT" "git commit -m \"\$(cat <<'EOF'${NL}${BODY}${NL}EOF${NL})\"${NL}git push --force" ask
+check_push   "force-push: real push after two heredocs must ask" \
+  "$WT_FEAT" "cat <<A <<'B'${NL}it's${NL}A${NL}git x${NL}B${NL}git push --force" ask
+check_push   "force-push: real push after a multi-line quoted body must ask" \
+  "$WT_FEAT" "gh pr comment 1 --body 'one${NL}two'${NL}git push --force" ask
+check_push   "force-push: real push after a here-string must ask" \
+  "$WT_FEAT" "cat <<< EOF${NL}git push --force" ask
+check_push   "force-push: real push after a shift operator must ask" \
+  "$WT_FEAT" "x=\$((1 << 2))${NL}git push --force" ask
+check_push   "force-push: a shift operator does not turn body text into a push" \
+  "$WT_FEAT" "x=\$((1 << 2))${NL}gh pr create --body 'a${NL}git push --force'" silent
+# If the quoting cannot be followed to the end, every newline is a separator.
+check_push   "force-push: push after an unterminated heredoc must ask" \
+  "$WT_FEAT" "cat <<EOF${NL}git push --force" ask
+check_push   "force-push: push after an unbalanced quote must ask" \
+  "$WT_FEAT" "echo it's${NL}git push --force" ask
+
+echo "-- several commits in one multi-line command --"
+# The scan stopped at the first commit. With newlines recognised, a harmless
+# first commit would have hidden a second one that lands on the default branch.
+check_commit "commit: feature commit, then a commit in <main> must ask" \
+  "$WT_FEAT" "git commit -m a${NL}cd $MAIN${NL}git commit -m b" ask
+check_commit "commit: ...and when the second one is chained with &&" \
+  "$WT_FEAT" "true${NL}git commit -m a && cd $MAIN && git commit -m b" ask
+check_commit "commit: an inline bypass covers only its own commit" \
+  "$MAIN" "GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit -m a${NL}git commit -m b" ask
+check_commit "commit: inline bypass on the only commit of a multi-line command" \
+  "$MAIN" "git add -A${NL}GIT_TOOLING_ALLOW_DEFAULT_BRANCH_COMMIT=1 git commit -m a" silent
+check_push   "force-push: inline bypass on a later line" \
+  "$WT_FEAT" "git fetch${NL}GIT_TOOLING_ALLOW_FORCE_PUSH=1 git push --force" silent
+
 # === COMMANDS EVALUATED BY ANOTHER SHELL ====================================
 # Inside `bash -c '...'` or `eval "..."` the body is one quoted argument to the
 # outer shell, but naive word-splitting still exposes the `git push` in it while
@@ -259,6 +379,11 @@ check_commit "commit: eval wrapping a cd + commit must ask" \
   "$WT_FEAT" "eval \"cd $MAIN && git commit -m x\"" ask
 check_push   "force-push: sh -c wrapping a push must ask" \
   "$WT_FEAT" "sh -c 'cd $MAIN && git push'" ask
+# A newline separates commands inside the wrapped body as well.
+check_push   "force-push: bash -c with the push on a later line must ask" \
+  "$WT_FEAT" "bash -c 'echo a${NL}git push --force'" ask
+check_commit "commit: bash -c with the commit on a later line must ask" \
+  "$MAIN" "bash -c 'echo a${NL}git commit -m x'" ask
 # env -C changes directory by a mechanism this guard does not model.
 check_push   "force-push: env -C <main> git push must ask" \
   "$WT_FEAT" "env -C $MAIN git push" ask

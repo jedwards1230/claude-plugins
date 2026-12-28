@@ -25,11 +25,141 @@
 # Callers that cannot get a confident answer must fail CLOSED (prompt) rather
 # than assume the session cwd — that assumption is the bug.
 
+# git_ctx_join_lines <command_str>
+#
+# Prints a multi-line command as one line. Only newlines change:
+#
+#   * a newline that ends a command becomes ` ; `,
+#   * backslash-newline (a line continuation) disappears, and
+#   * a newline inside quotes, `$(...)`, backticks or a heredoc body becomes a
+#     plain space. That text is an argument, so a commit message or PR body with
+#     a line starting `git push --force` must not look like a push.
+#
+# All other text passes through, quoted or not, so this never hides a word the
+# callers would otherwise see. A CR before a newline is dropped.
+#
+# Telling those newlines apart takes a small scanner that tracks quoting. It is
+# not a full shell parser, so it checks itself: if it reaches the end still
+# inside a quote, a parenthesis or a heredoc, it misread something, and it falls
+# back to treating EVERY newline as a separator. That can prompt too often, but
+# it cannot hide a command.
+git_ctx_join_lines() {
+  printf '%s\n' "$1" | LC_ALL=C awk '
+    # kind[] is a stack of what encloses the current character:
+    #   c  command text      s  single quotes     a  $-single quotes (ANSI-C)
+    #   d  double quotes     b  backticks         m  arithmetic, (( ... ))
+    # arg[] is 1 when that level is part of an argument, where a newline does
+    # not end a command. A plain ( subshell ) keeps the value of its parent.
+    function push(k, a) { depth++; kind[depth] = k; arg[depth] = a }
+    function newline()  { return arg[depth] ? " " : " ; " }
+
+    # Queue the heredoc whose operator was just read; return the unread text.
+    function heredoc(s,   c, end, word) {
+      n_docs++
+      strip_tabs[n_docs] = sub(/^-/, "", s)
+      sub(/^[ \t]+/, "", s)
+      word = ""
+      while (s != "") {
+        c = substr(s, 1, 1)
+        if (index(" \t;&|<>()`", c)) break
+        s = substr(s, 2)
+        if (c == SQ || c == "\"") {
+          end = index(s, c)
+          if (end == 0) break
+          word = word substr(s, 1, end - 1)
+          s = substr(s, end + 1)
+          continue
+        }
+        if (c == "\\") { c = substr(s, 1, 1); s = substr(s, 2) }
+        word = word c
+      }
+      delim[n_docs] = word
+      if (word == "") n_docs--
+      return s
+    }
+
+    # Track quoting across one line; return 1 if it ends in a continuation.
+    function scan(s,   c, k) {
+      while (match(s, SPECIAL)) {
+        if (RSTART > 1) prev = substr(s, RSTART - 1, 1)
+        c = substr(s, RSTART, 1)
+        s = substr(s, RSTART + 1)
+        k = kind[depth]
+        if (k == "s") {
+          if (c == SQ) depth--
+        } else if (c == "\\") {
+          if (s == "") return k != "a"
+          s = substr(s, 2)
+          c = "x"
+        } else if (k == "a") {
+          if (c == SQ) depth--
+        } else if (k == "d") {
+          if (c == "\"") depth--
+          else if (c == "`") push("b", 1)
+          else if (c == "(" && prev == "$") push("c", 1)
+        } else if (c == SQ) {
+          push(prev == "$" ? "a" : "s", 1)
+        } else if (c == "\"") {
+          push("d", 1)
+        } else if (c == "`") {
+          if (k == "b") depth--; else push("b", 1)
+        } else if (c == "(") {
+          if (prev == "(") push("m", 1)
+          else push("c", prev == "$" ? 1 : arg[depth])
+        } else if (c == ")") {
+          # At depth 0 this is a case pattern, not a closing parenthesis.
+          if ((k == "c" || k == "m") && depth > 0) depth--
+        } else if (c == "#") {
+          # A comment runs to the end of the line, and a backslash there does
+          # not continue it.
+          if (k == "c" && index(" \t;&|(", prev)) return 0
+        } else if (c == "<" && k != "m" && substr(s, 1, 1) == "<") {
+          if (substr(s, 2, 1) == "<") s = substr(s, 3)
+          else s = heredoc(substr(s, 2))
+        }
+        prev = c
+      }
+      if (s != "") prev = substr(s, length(s), 1)
+      return 0
+    }
+
+    BEGIN {
+      SQ = sprintf("%c", 39)
+      SPECIAL = "[\\\\\"`()#<" SQ "]"
+      depth = 0; kind[0] = "c"; arg[0] = 0
+      prev = " "; n_docs = 0; doc = 0
+    }
+    {
+      sub(/\r$/, "")
+      fallback = fallback (/\\$/ ? substr($0, 1, length($0) - 1) : $0 " ; ")
+    }
+    # Inside a heredoc body: nothing to parse, just look for its end.
+    doc > 0 {
+      body = $0
+      if (strip_tabs[doc]) sub(/^\t+/, "", body)
+      if (body != delim[doc]) { out = out $0 " "; next }
+      doc++
+      if (doc <= n_docs) { out = out $0 " "; next }
+      doc = 0; n_docs = 0
+      out = out $0 newline()
+      next
+    }
+    {
+      if (scan($0)) { out = out substr($0, 1, length($0) - 1); next }
+      prev = " "
+      if (n_docs > 0) { doc = 1; out = out $0 " " }
+      else out = out $0 newline()
+    }
+    END { printf "%s", (depth > 0 || n_docs > 0) ? fallback : out }
+  '
+}
+
 # git_ctx_normalize <command_str>
 #
-# Prints <command_str> with the shell separators `;`, `&&` and `||` separated
-# from their neighbours, so the naive word-splitting every caller in this plugin
-# does sees `cd /repo ; git push` for the input `cd /repo;git push`.
+# Prints <command_str> on one line, with the shell separators `;`, `&&`, `||`
+# and newline separated from their neighbours, so the naive word-splitting every
+# caller in this plugin does sees `cd /repo ; git push` for the input
+# `cd /repo;git push`.
 #
 # Without this, that input tokenizes as `cd` `/repo;git` `push` — the word
 # `git` never appears as a token at all, so BOTH safety guards ran their
@@ -38,13 +168,27 @@
 # way. Normalizing is a real fix rather than a "we cannot tell, so ask": the
 # resulting context is exactly resolvable.
 #
+# Newlines failed the same way for longer: word-splitting eats them, so `git` at
+# the start of a later line looked like an argument of the line above it, and
+# `echo hi<newline>git push --force` was silent. See git_ctx_join_lines.
+#
 # A separator inside a quoted argument (`git commit -m "a;b"`) is split too.
 # That error direction is safe: it can only make a caller see more candidate
 # command words and prompt where it previously did not. A bare `|` is
 # deliberately NOT split — `cd /repo|git push` is not a real shape, and
 # splitting it would turn every `--pretty=format:%h|%s` into spurious prompts.
 git_ctx_normalize() {
-  printf '%s' "$1" | sed 's/&&/ \&\& /g; s/||/ || /g; s/;/ ; /g'
+  local command_str="$1" joined
+  case "$command_str" in
+    *$'\n'*)
+      # If awk is missing or fails, treat every newline as a separator rather
+      # than lose the command.
+      joined="$(git_ctx_join_lines "$command_str" 2>/dev/null)" || joined=""
+      [ -n "$joined" ] || joined="${command_str//$'\n'/ ; }"
+      command_str="$joined"
+      ;;
+  esac
+  printf '%s' "$command_str" | sed 's/&&/ \&\& /g; s/||/ || /g; s/;/ ; /g'
 }
 
 # git_ctx_has_opaque_construct <command_str>
