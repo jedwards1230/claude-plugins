@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Regression tests for backfill.sh --remote.
+#
+# Hermetic: a throwaway HOME, a local mirror in a temp dir, and `command` targets
+# that append to a file, so nothing here touches the network or a real archive.
+#
+# The headline case is the connection flood this was fixed for: every run used to
+# push every session ever archived, so a 3-minute timer over ~1,300 sessions
+# opened hundreds of thousands of SSH logins a day against the target.
+#
+# Run: bash plugins/session-archiver/tests/backfill-remote.test.sh
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKFILL="${SCRIPT_DIR}/../scripts/backfill.sh"
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "SKIP: jq not installed"
+  exit 0
+fi
+
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+
+# Drop anything from the caller's environment that would point at real data.
+unset CLAUDE_CONFIG_DIR CLAUDE_PLUGIN_DATA SESSION_ARCHIVER_ENABLED SESSION_ARCHIVER_MODE
+export HOME="$SANDBOX/home"
+export SESSION_ARCHIVER_DATA="$SANDBOX/data"
+export SESSION_ARCHIVER_CONFIG="$SANDBOX/config.json"
+export SESSION_ARCHIVER_HOST="testhost"
+export PUSHES="$SANDBOX/pushes"
+PROJECTS="$SANDBOX/projects"
+mkdir -p "$HOME" "$PROJECTS/proj"
+
+pass=0
+fail=0
+
+# write_config <mode> <target-name>... — each target logs "<name> <session>",
+# and fails while $SANDBOX/fail-<name> exists.
+write_config() {
+  local mode="$1" t targets="[]"
+  shift
+  for t in "$@"; do
+    targets="$(jq -c --arg n "$t" --arg f "$SANDBOX/fail-$t" \
+      '. + [{name:$n, type:"command", enabled:true,
+             run:("[ ! -e \($f) ] && echo \($n) {session} >> \"$PUSHES\"")}]' <<<"$targets")"
+  done
+  jq -n --arg m "$SANDBOX/mirror" --arg mode "$mode" --argjson t "$targets" \
+    '{enabled:true, local_mirror:$m, sync_mode:$mode, targets:$t}' > "$SESSION_ARCHIVER_CONFIG"
+}
+
+# expect <description> <expected pushes, sorted, comma-separated> [backfill args]
+expect() {
+  local desc="$1" want="$2" got out
+  shift 2
+  : > "$PUSHES"
+  if ! out="$(bash "$BACKFILL" --projects-dir "$PROJECTS" "$@" 2>&1)"; then
+    fail=$((fail + 1)); echo "FAIL: $desc — backfill exited non-zero"; echo "$out"; return
+  fi
+  got="$(sort "$PUSHES" | paste -sd, -)"
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1)); echo "ok: $desc"
+  else
+    fail=$((fail + 1)); echo "FAIL: $desc"; echo "  want: [$want]"; echo "  got:  [$got]"
+  fi
+}
+
+echo one > "$PROJECTS/proj/s1.jsonl"
+echo two > "$PROJECTS/proj/s2.jsonl"
+
+write_config inline a
+expect "without --remote nothing is pushed" ""
+expect "sessions mirrored earlier are pushed on the first --remote run" "a s1,a s2" --remote
+expect "unchanged sessions are not pushed again" "" --remote
+
+echo more >> "$PROJECTS/proj/s1.jsonl"
+expect "a changed session is pushed, others are not" "a s1" --remote
+expect "and only once" "" --remote
+
+echo more >> "$PROJECTS/proj/s2.jsonl"
+touch "$SANDBOX/fail-a"
+expect "a failing target records nothing" "" --remote
+rm "$SANDBOX/fail-a"
+expect "a failed push is retried" "a s2" --remote
+expect "and stops once it succeeds" "" --remote
+
+write_config inline a b
+touch "$SANDBOX/fail-b"
+expect "a new target re-offers every session" "a s1,a s2" --remote
+rm "$SANDBOX/fail-b"
+expect "one failing target of two keeps the session pending" "a s1,a s2,b s1,b s2" --remote
+expect "and both settle" "" --remote
+
+expect "--force-remote --dry-run pushes nothing" "" --force-remote --dry-run
+expect "--force-remote pushes everything again" "a s1,a s2,b s1,b s2" --force-remote
+expect "and the next --remote run is quiet" "" --remote
+
+write_config local-only a
+expect "local-only never pushes" "" --force-remote
+
+echo "passed=$pass failed=$fail"
+[ "$fail" -eq 0 ]

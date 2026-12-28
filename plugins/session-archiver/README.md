@@ -173,6 +173,10 @@ It's cheap (compaction is infrequent) with zero downside.
    same launchd Homebrew-`PATH` fix as the drain agent applies (launchd's default
    `PATH` lacks `/opt/homebrew/bin`, so `jq` wouldn't be found).
 
+Each run contacts the remote targets only for sessions that still need a push, so
+a short interval stays cheap however large the archive grows. The first run after
+enabling (or upgrading to 0.3.2) pushes everything once.
+
 `backfill.sh` takes a lock, so an interval shorter than a slow run is safe — a
 second run that overlaps a still-running one exits cleanly rather than racing it.
 
@@ -231,8 +235,13 @@ the same `mtime:size` signature the hooks use. Options:
 - `--dry-run` — list what would be mirrored, copy nothing
 - `--project SUBSTR` — only sessions whose project slug contains `SUBSTR`
 - `--projects-dir DIR` — scan `DIR` instead of `~/.claude/projects`
-- `--remote` — also push each mirrored session to enabled remote targets (when
-  `sync_mode` is not `local-only`)
+- `--remote` — also push sessions to enabled remote targets (when `sync_mode` is
+  not `local-only`). Each session is pushed **once per change**: a fully
+  successful push is recorded in `state/synced/`, and later runs don't contact
+  the targets for that session until it changes, the previous push failed, or
+  the enabled targets in `config.json` change
+- `--force-remote` — like `--remote`, but push every session again. Use it if the
+  remote copy was deleted or damaged, since backfill doesn't check the remote side
 
 ## Retention
 
