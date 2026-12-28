@@ -15,8 +15,9 @@ It covers BOTH halves of a release:
       tag like `latest` repointed to a new digest) appearing at
       ghcr.io/<owner>/<pkg> (incl. nested names like charts/hermes).
 
-Emits one stdout line per state transition (each becomes a Monitor
-notification). Exits 0 when every watched target reaches a terminal state
+Emits one stdout line per state transition. Run it under a background monitor
+that turns each line into a notification (Claude Code's Monitor tool). Without
+one, pass --wait to cap how long it runs. Exits 0 when every watched target reaches a terminal state
 (release published / package version appeared / workflow concluded). Exits 1
 if any target reached a FAILURE terminal (release workflow failed/cancelled,
 or a package was permanently inaccessible) — so silence is never confused
@@ -36,11 +37,13 @@ Usage:
     # Wait for a SPECIFIC package tag.
     release-watch.py --ghcr owner/pkg --tag vX.Y.Z
 
-    # Mix freely — one Monitor call covers the whole release:
+    # Mix freely — one watcher covers the whole release:
     release-watch.py owner/svc --ghcr owner/svc
     release-watch.py owner/a owner/b --ghcr owner/charts/c --tag v1.2.0
 
 `--tag T` binds to the immediately preceding target (repo or --ghcr).
+`--wait SECONDS` stops as soon as a target fails (exit 1), or after SECONDS if
+the release is still in flight (exit 124).
 
 Env:
     GIT_TOOLING_RELEASE_POLL_SECONDS        poll interval in seconds (default 30)
@@ -98,9 +101,11 @@ GHCR_HTTP_TIMEOUT = 15
 # declare it INACCESSIBLE. Bridges the gap between a watch starting and a first-
 # ever package publish (the release run builds/pushes the image minutes later),
 # while still failing a genuinely-private/never-appearing package eventually
-# instead of polling until the Monitor's overall timeout. Overridable via
+# instead of polling forever. Overridable via
 # GIT_TOOLING_RELEASE_GHCR_GRACE_SECONDS (set in main from the environment).
 GHCR_GRACE_SECONDS = 600
+
+WAIT_TIMEOUT_EXIT = 124
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -366,7 +371,7 @@ def build_ghcr_signature(t: Target) -> tuple[str, bool, bool, bool]:
             # rather than 403 to avoid leaking existence). Poll through it: keep
             # the target alive so a first publish is caught, but start a grace
             # clock so a genuinely-private/never-appearing package still fails
-            # instead of polling until the Monitor's overall timeout.
+            # instead of polling forever.
             now = time.monotonic()
             if t._first_404 is None:
                 t._first_404 = now
@@ -539,6 +544,17 @@ def parse_args(argv: list[str]) -> list[Target]:
     return targets
 
 
+def pop_wait(argv: list[str]) -> "tuple[list[str], Optional[int]]":
+    """Split --wait SECONDS from the target tokens."""
+    if "--wait" not in argv:
+        return argv, None
+    i = argv.index("--wait")
+    raw = argv[i + 1] if i + 1 < len(argv) else ""
+    if not raw.isdigit() or int(raw) < 1:
+        die(f"--wait needs a number of seconds, got {raw!r}")
+    return argv[:i] + argv[i + 2:], int(raw)
+
+
 def parse_poll_interval() -> int:
     raw = os.environ.get("GIT_TOOLING_RELEASE_POLL_SECONDS", "30").strip()
     if not raw:
@@ -585,6 +601,8 @@ def main(argv: list[str]) -> int:
     global GHCR_GRACE_SECONDS
     poll = parse_poll_interval()
     GHCR_GRACE_SECONDS = parse_ghcr_grace()
+    argv, wait = pop_wait(argv)
+    deadline = None if wait is None else time.monotonic() + wait
 
     if not shutil.which("gh"):
         die("gh not found")
@@ -628,7 +646,18 @@ def main(argv: list[str]) -> int:
             emit("release-watch: all targets reached a terminal state")
             return 1 if had_failure else 0
 
-        time.sleep(poll)
+        delay: float = poll
+        if deadline is not None:
+            if had_failure:
+                emit("release-watch: stopped waiting, a target failed")
+                return 1
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                emit(f"release-watch: still in flight after {wait}s; "
+                     f"run again to keep waiting")
+                return WAIT_TIMEOUT_EXIT
+            delay = min(delay, remaining)
+        time.sleep(delay)
 
 
 if __name__ == "__main__":

@@ -7,9 +7,10 @@ description: >-
   "keep an eye on the PR", "tell me when the checks pass or go red", "did the
   build pass yet", "is CI green", "wait for CI", "track these PRs", "stay on the
   PR until it is green", or "watch until merged". Works for one PR in the
-  current repo or many PRs across repos in one call. Runs ci-watch.py under the
-  Monitor tool to stream pass/fail/pending, review, and merge transitions as
-  notifications instead of polling, stopping when every watched PR is merged or
+  current repo or many PRs across repos in one call. Runs ci-watch.py in the
+  background (under the Monitor tool where there is one) to stream
+  pass/fail/pending, review, and merge transitions as notifications instead of
+  polling, stopping when every watched PR is merged or
   closed. Not for writing or editing CI workflow files.
 allowed-tools:
 - Bash(python3:*)
@@ -32,7 +33,7 @@ permalink: tooling/claude-plugins/plugins/git-tooling/skills/ci-watch/skill
 
 # CI Watch
 
-Watch GitHub PR status through to merge without manually polling. This skill invokes the `Monitor` tool with `ci-watch.py`, which emits one notification per state transition and exits only when every watched PR is merged, closed, or gone. CI completion and review status are reported as intermediate milestones — a `READY` flag appears when a PR is mergeable (all checks green, reviews clear, no conflicts) **and** GitHub affirmatively reports it mergeable: `mergeable == MERGEABLE` (not merely "not conflicting") and `mergeStateStatus` is neither blocked nor still being computed. This catches required reviews, ruleset rules, and conversation-resolution gates even when no tracked signal explains them, and avoids a misleading early `READY` in the window right after a push before GitHub has computed mergeability.
+Watch GitHub PR status through to merge without manually polling. This skill runs `ci-watch.py` in the background, which prints one line per state transition and exits only when every watched PR is merged, closed, or gone. CI completion and review status are reported as intermediate milestones — a `READY` flag appears when a PR is mergeable (all checks green, reviews clear, no conflicts) **and** GitHub affirmatively reports it mergeable: `mergeable == MERGEABLE` (not merely "not conflicting") and `mergeStateStatus` is neither blocked nor still being computed. This catches required reviews, ruleset rules, and conversation-resolution gates even when no tracked signal explains them, and avoids a misleading early `READY` in the window right after a push before GitHub has computed mergeability.
 
 The watcher also reports **draft transitions** (`DRAFTED`/`UNDRAFTED`), flags a PR with more than 100 checks (`TRUNC`, counts may be partial), and surfaces a one-time `WARN` if a PR stays unreadable across several polls instead of silently idling. Many PRs (across many repos) are fetched in batched GraphQL requests, and polling backs off automatically when the API errors.
 
@@ -40,29 +41,12 @@ The watcher also reports **draft transitions** (`DRAFTED`/`UNDRAFTED`), flags a 
 
 ## When to run it
 
-Run ci-watch **after every PR you open or push to** — not only when the user explicitly asks. The `post-push-or-pr-reminder` hook fires on each `gh pr create` / `git push` to a branch with an open PR; treat that reminder as the trigger to start watching.
+Run ci-watch **after every PR you open or push to** — not only when the user explicitly asks. Where this plugin's `post-push-or-pr-reminder` hook is installed, it fires on each `gh pr create` / `git push` to a branch with an open PR; treat that reminder as the trigger to start watching.
 
 - **Don't skip on a "trivial PR" judgement.** One-line bumps, config tweaks, and docs PRs still run the shared review/CI workflow in most repos. "It's just a small change" is not a reason to skip.
 - **The only valid skip** is when `gh pr checks <pr>` reports *zero* checks — a PR whose changed paths trigger no workflow at all. Verify that with the command; don't assume it.
-- **It's safe to start unconditionally.** The Monitor backgrounds itself and self-times-out (default 60 min cap), exiting the moment every watched PR reaches a terminal state. It never blocks your other work and needs no manual polling. This makes it the right tool *instead of* ad-hoc `gh run list` / `gh run watch` loops.
-- **Watch the whole batch.** If you opened or pushed several PRs (one repo or many), watch all of them in a single Monitor call — see the multi-repo row in Step 1. Don't watch only the "definitive" one.
-
-## Current Repository State (Injected)
-
-**Repository:**
-```
-!`gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || echo "(not in a github repo)"`
-```
-
-**Open PRs:**
-```
-!`gh pr list --state open --json number,title,headRefName -q '.[] | "#\(.number) \(.title) (\(.headRefName))"' 2>/dev/null || echo "(none)"`
-```
-
-**Current branch:**
-```
-!`git symbolic-ref --short HEAD 2>/dev/null || echo "(detached)"`
-```
+- **In the background it's safe to start unconditionally.** A background watch never blocks your other work, needs no manual polling, and ends at its time cap or the moment every watched PR reaches a terminal state. This makes it the right tool *instead of* ad-hoc `gh run list` / `gh run watch` loops. Without background jobs the watch blocks the session: finish your other work first.
+- **Watch the whole batch.** If you opened or pushed several PRs (one repo or many), watch all of them in a single call — see the multi-repo row in Step 1. Don't watch only the "definitive" one.
 
 ## How to Use
 
@@ -74,33 +58,45 @@ Run ci-watch **after every PR you open or push to** — not only when the user e
 | Said "watch this" / "this PR" with no number | Resolve via `gh pr list --head "$(git symbolic-ref --short HEAD)" --state open --json number -q '.[].number'`. If no PR exists, tell the user and stop. |
 | Said "all PRs" or "every open PR" | Pass no PR-number args (script defaults to all open) |
 | Several PRs in **one** repo | Pass all the numbers: `ci-watch.py 48 49 50` (or `-R owner/repo 48 49`) |
-| PRs across **multiple** repos (batch push, nested-repo work) | Pass `owner/repo#N` tokens: `ci-watch.py owner/repoA#12 owner/repoB#4 owner/repoB#5`. One Monitor call covers the whole batch — do not start one watcher per repo, and do not watch only one of them. |
+| PRs across **multiple** repos (batch push, nested-repo work) | Pass `owner/repo#N` tokens: `ci-watch.py owner/repoA#12 owner/repoB#4 owner/repoB#5`. One call covers the whole batch — do not start one watcher per repo, and do not watch only one of them. |
 
 `owner/repo#N` tokens, bare PR numbers, and `-R owner/repo` mix freely in a single invocation (e.g. `ci-watch.py -R owner/repoA 12 13 owner/repoB#4`). Bare numbers apply to the `-R` repo, or the auto-detected repo when no `-R` is given. This is not specific to any multi-repo layout — it works the same for several PRs in one standalone repo and for PRs spread across several repos.
 
-### Step 2 — Invoke the Monitor tool
+### Step 2 — Start the watch
+
+`scripts/ci-watch.py` is in this skill's folder, the one that holds this file. Write its absolute path in place of `<skill folder>`, and always run it with `python3` so that it doesn't depend on the executable bit.
+
+**With a background monitor** that turns each output line into a notification, use that. In Claude Code it is the `Monitor` tool; always use it there, and load it first if it is listed as a deferred tool:
 
 ```
 Monitor(
   description: "CI status for PR #N",          # or "CI status for N open PRs"
-  command: "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/ci-watch.py\" <PR#>",
+  command: "python3 '<skill folder>/scripts/ci-watch.py' <PR#>",
   persistent: false,
-  timeout_ms: <see table below>
+  timeout_ms: <see Step 3>
 )
 ```
 
-**Always invoke via `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ci-watch.py"`** — do not call the script directly. This avoids depending on the executable bit being preserved through installation.
+**Only without one**, add `--wait SECONDS`. The script then returns at the first line that needs you (exit 0), or when the time is up (exit 124):
+
+```bash
+python3 '<skill folder>/scripts/ci-watch.py' --wait 600 <PR#>
+```
+
+- If long commands move to the background and report back when they end (omp), use a longer wait, such as 3300, with the command's own timeout set above it, and carry on with other work.
+- If the command holds the session until it ends (Pi), say what you are waiting for first, and keep `--wait` at 600 or less.
+- Read the last line to see why it returned. After you act on it, run it again. It starts by printing the current state, so if you already know that state, name what you still want: `--until 'MERGED|CLOSED|GONE'` for a PR that is `READY`, or a pattern without `DRAFT` or `,U=` for ones you are leaving alone. A `READY` with `P=0` right after a push can mean that the checks haven't registered yet: check again.
 
 Argument forms (mix freely in one call):
 - Current repo, specific PRs: `... ci-watch.py 48 49`
 - Explicit repo: `... ci-watch.py -R owner/repo 48 49` (the `-R` repo applies to bare numbers that follow)
 - Across repos (batch): `... ci-watch.py owner/repoA#12 owner/repoB#4 owner/repoB#5`
 
-A single Monitor call watches the entire set — prefer one watcher over the whole batch rather than one Monitor per repo.
+One watcher covers the entire set — prefer it over one watcher per PR or repo.
 
-### Step 3 — Pick `timeout_ms`
+### Step 3 — Pick the time cap
 
-The script exits naturally when all watched PRs reach a terminal state, so `timeout_ms` is just a safety cap.
+The script exits naturally when all watched PRs reach a terminal state, so the cap is just a safety net. For the `Monitor` tool:
 
 | Scenario | `timeout_ms` | `persistent` |
 |---|---|---|
@@ -108,11 +104,11 @@ The script exits naturally when all watched PRs reach a terminal state, so `time
 | Watch until merge (**default**) | `3600000` (60 min, max allowed) | `false` |
 | Session-length watching ("keep watching") | any | `true` |
 
-Since the watcher now runs until merge (which may take longer than CI alone), default to `3600000`. Set `persistent: true` if the user explicitly asks for indefinite watching or if merge timing is unpredictable. If the Monitor times out before merge, tell the user and offer to re-invoke.
+Since the watcher runs until merge (which may take longer than CI alone), default to `3600000`. Set `persistent: true` if the user explicitly asks for indefinite watching or if merge timing is unpredictable. If the watch times out before merge, tell the user and offer to start it again.
 
-### Step 4 — Act on notifications
+### Step 4 — Act on what it prints
 
-Each notification line emitted by the script looks like:
+Each line looks like:
 
 | Line | Meaning |
 |---|---|
@@ -150,11 +146,11 @@ How to react:
 - **`MERGED`** — the PR was merged. Report success. The line includes a brief cleanup suggestion (pull the latest base branch, prune the now-stale local feature branch) with the PR's actual branch names. If you're working in that repo and the local branch exists, offer to run it; otherwise just relay it. The watcher exits once all watched PRs reach this (or `CLOSED`/`GONE`).
 - **`CLOSED`** / **`GONE`** — PR was closed without merging or deleted from the API.
 
-If the user changes their mind mid-watch, call `TaskStop` to cancel early.
+If the user changes their mind mid-watch, stop the background task (`TaskStop` in Claude Code).
 
 ## Notes
 
-- The script's stdout is one notification per line. Lines within 200ms are batched into a single notification by the Monitor tool.
+- The script prints one state change per line. Claude Code's Monitor tool batches lines within 200ms into a single notification.
 - Poll interval defaults to 30s. Override via `GIT_TOOLING_CI_POLL_SECONDS` env var if the user explicitly wants faster/slower polling (rare — respect GitHub rate limits).
 - The script is null-safe for PRs with no checks at all (reports `P=0,F=0,W=0` and only adds `READY` once GitHub confirms `mergeable == MERGEABLE`).
 - **Batched fetches:** PRs are queried in aliased GraphQL requests (up to 10 per request), so watching many PRs across many repos costs a handful of API calls per poll rather than one per PR. Partial failures are handled per-PR — one unreadable PR doesn't blank the rest.

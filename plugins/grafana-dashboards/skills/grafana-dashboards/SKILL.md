@@ -48,7 +48,9 @@ You are a Grafana dashboard expert specializing in building and maintaining Kube
 - File paths and folder organization
 - Deployment commands
 
-If the rules file is missing, use `mcp__grafana__list_datasources` to discover datasource UIDs.
+If the rules file is missing, use `list_datasources` to discover datasource UIDs.
+
+The tools named in this skill (`list_datasources`, `query_prometheus`, …) come from a Grafana MCP server. Each harness shows them with its own prefix for that server, such as `mcp__grafana__list_datasources` in Claude Code.
 
 ## Grafana Operator Overview
 
@@ -322,8 +324,8 @@ When filtering label values with regex, use non-capturing groups:
 
 ### Testing Queries Before Adding
 Use MCP tools to validate queries:
-- `mcp__grafana__query_prometheus` - Test PromQL queries
-- `mcp__grafana__query_loki_logs` - Test LogQL queries
+- `query_prometheus` - Test PromQL queries
+- `query_loki_logs` - Test LogQL queries
 
 ### Handling Missing Data
 
@@ -337,8 +339,8 @@ your_metric_total OR on() vector(0)
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Panel shows "No data" | Wrong datasource UID | Check project rules or use `mcp__grafana__list_datasources` |
-| Panel shows "No data" | Query returns empty | Test with `mcp__grafana__query_prometheus` first |
+| Panel shows "No data" | Wrong datasource UID | Check project rules or use `list_datasources` |
+| Panel shows "No data" | Query returns empty | Test with `query_prometheus` first |
 | Dashboard not in folder | Missing instanceSelector | Add correct labels to spec (check project rules) |
 | Query error in panel | PromQL/LogQL syntax | Use MCP query tools to validate before adding |
 | Deploy fails with error | Annotation size limit | Use `--server-side --force-conflicts` flag |
@@ -346,4 +348,4 @@ your_metric_total OR on() vector(0)
 | Variable shows wrong values | Capturing regex group | Use `(?:...)` non-capturing groups |
 | ConfigMap changes not applied | Operator caching | Add label `app.kubernetes.io/managed-by: grafana-operator` to ConfigMap |
 
-> **Tip**: If queries fail unexpectedly, verify current datasource UIDs with `mcp__grafana__list_datasources` - they may have changed.
+> **Tip**: If queries fail unexpectedly, verify current datasource UIDs with `list_datasources` - they may have changed.

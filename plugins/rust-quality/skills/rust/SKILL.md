@@ -21,8 +21,7 @@ permalink: tooling/claude-plugins/plugins/rust-quality/skills/rust/skill
 Knowledge base: rust-quality/2026.07
 
 Shared domain knowledge for authoring and reviewing Rust in long-running
-daemons. The rust-developer applies it while writing; the rust-reviewer applies
-it while critiquing. Same knowledge, two jobs.
+daemons. Apply it both when writing and when reviewing.
 
 ## Two daemon archetypes
 
@@ -131,9 +130,9 @@ observations:
 
 ## Quality Gates & Tooling
 
-The rust-quality plugin's Stop hooks run `cargo fmt`, `cargo clippy`, and
-`cargo test` against changed crates, so every turn must end clean. The full
-authoring loop:
+If the rust-quality hooks are installed, they run `cargo fmt`, `cargo clippy`,
+and `cargo test` against changed crates, so every turn must end clean. Otherwise
+run these yourself before calling a change done. The full authoring loop:
 
 ```bash
 cargo fmt
