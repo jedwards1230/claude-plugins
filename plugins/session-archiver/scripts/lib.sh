@@ -222,6 +222,8 @@ sa_acquire_lock() {
   fi
   return 1
 }
+# Keep a held lock from looking stale during a long run (-c: never create it).
+sa_refresh_lock() { touch -c "$SA_LOCKS/$1.lock" 2>/dev/null || true; }
 sa_release_lock() { rmdir "$SA_LOCKS/$1.lock" 2>/dev/null || true; }
 
 # ── Portable mtime / size ─────────────────────────────────────────────────────

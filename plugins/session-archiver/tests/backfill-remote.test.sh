@@ -129,6 +129,16 @@ fi
 rmdir "$SESSION_ARCHIVER_DATA/state/s3"
 expect "and the session is pushed once state is writable" "a s3,b s3" --remote
 
+# A long run must keep its lock fresh, or another run reclaims it as stale. The
+# target ages the lock after each push, and only logs if it found it fresh.
+LOCK="$SESSION_ARCHIVER_DATA/locks/backfill.lock"
+touch -t 200101010000 "$SANDBOX/ref"
+write_config inline a
+jq --arg l "$LOCK" --arg r "$SANDBOX/ref" \
+  '.targets[0].run = "[ -z \"$(find \($l) -prune -newer \($r))\" ] || " + (.targets[0].run | sub("^.*&& "; "")) + "; touch -t 200001010000 \($l)"' \
+  "$SESSION_ARCHIVER_CONFIG" > "$SANDBOX/c" && mv "$SANDBOX/c" "$SESSION_ARCHIVER_CONFIG"
+expect "the lock is refreshed for every session" "a s1,a s2,a s3" --force-remote
+
 write_config local-only a
 expect "local-only never pushes" "" --force-remote
 

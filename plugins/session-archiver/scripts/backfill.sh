@@ -122,6 +122,7 @@ for transcript in "$PROJECTS_DIR"/*/*.jsonl; do
     case "$project" in *"$PROJECT_FILTER"*) : ;; *) continue ;; esac
   fi
   total=$((total + 1))
+  sa_refresh_lock "backfill"
 
   if is_excluded "$project"; then
     excluded=$((excluded + 1)); continue
