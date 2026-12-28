@@ -1,4 +1,5 @@
-# Validates that marketplace.json and every plugin.json is syntactically valid JSON.
+# Validates that marketplace.json and every plugin.json is syntactically valid JSON,
+# runs the shell test suites, and checks that every plugin skill has evals.
 # Runs on every push to main and every PR.
 name: CI
 
@@ -92,15 +93,25 @@ jobs:
           done < <(find plugins -name '*.test.sh' -print0)
           exit $status
 
+  skill-evals:
+    name: Skill Evals
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Every plugin skill needs a case that loads it and a near-miss. Runs no model.
+      - uses: jedwards1230/claude-plugin-actions/check-skill-evals@5273d7a691f279e7ee8d4dc639291f844d019d4d # pre-release commit
+
   ci:
     name: CI
     if: always()
-    needs: [validate, shell-tests]
+    needs: [validate, shell-tests, skill-evals]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         run: |
-          results=("${{ needs.validate.result }}" "${{ needs.shell-tests.result }}")
+          results=("${{ needs.validate.result }}" "${{ needs.shell-tests.result }}" "${{ needs.skill-evals.result }}")
           for r in "${results[@]}"; do
             if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then
               echo "CI failed"

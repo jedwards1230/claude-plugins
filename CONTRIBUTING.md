@@ -9,7 +9,7 @@ Personal Claude Code plugin marketplace. All changes go through the workflow bel
 
 ## Build, test & lint
 
-There is no compiler. CI validates JSON syntax, runs each plugin's hermetic shell test suites (`*.test.sh`), and enforces plugin version bumps.
+There is no compiler. CI validates JSON syntax, runs each plugin's hermetic shell test suites (`*.test.sh`), requires evals for every plugin skill, and enforces plugin version bumps.
 
 ```bash
 # Validate JSON files (marketplace.json + all plugin.json) — mirrors the JSON Validation CI job
@@ -25,10 +25,12 @@ find plugins -name '*.test.sh' -exec bash {} \;
 
 ### Skill trigger evals
 
-Most plugins with skills ship evals in `plugins/<name>/evals/` that check whether a prompt loads the right skill. CI doesn't run them: each run calls a model on your own Claude credential. Run them yourself when you add a skill, change a skill's `description`, or edit its evals:
+Every skill needs evals in its plugin's `plugins/<name>/evals/` that check whether a prompt loads it: at least one case that should load the skill and one near-miss that shouldn't (`max: 0` in its grader). Aim for four and one. The Skill Evals CI job fails without them; [`check-skill-evals`](https://github.com/jedwards1230/claude-plugin-actions#check-skill-evals) documents the grader format and how to run the check locally.
+
+CI doesn't run the evals themselves: each run calls a model on your own Claude credential. Run them yourself when you add a skill, change a skill's `description`, or edit its evals:
 
 ```bash
-claude plugin eval plugins/<name> --ablation none --runs 2
+claude plugin eval plugins/<name> --ablation none --runs 2 --no-publish
 ```
 
 Add `--case <glob>` to run only some cases. Results vary between runs, so re-run a failing case before changing the skill.
@@ -40,7 +42,7 @@ Keep documentation current as part of the change, not as a follow-up — update 
 ## Adding a plugin
 
 1. Create `plugins/<plugin-name>/.claude-plugin/plugin.json` (with a `version`).
-2. Add the skill, hook, or agent files following the plugin structure.
+2. Add the skill, hook, or agent files following the plugin structure. A skill needs [evals](#skill-trigger-evals).
 3. Add an entry to `.claude-plugin/marketplace.json` (`name`, `source`, `description`) — **no `version` field**; the plugin manifest is authoritative.
 4. Pushing triggers the version-validation CI.
 
