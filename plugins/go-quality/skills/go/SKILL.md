@@ -21,9 +21,8 @@ permalink: tooling/claude-plugins/plugins/go-quality/skills/go/skill
 
 Knowledge base: go-quality/2026.07
 
-Shared domain knowledge for authoring and reviewing Go services. The
-go-developer applies it while writing; the go-reviewer applies it while
-critiquing. Same knowledge, two jobs.
+Shared domain knowledge for authoring and reviewing Go services. Apply it
+both when writing and when reviewing.
 
 ## How These Services Ship Go
 
@@ -120,18 +119,20 @@ observations:
 
 ## Quality Gates & Tooling
 
-The go-quality plugin's Stop hooks run `go vet ./...`, `go test ./...`, and
-`golangci-lint run` against any module with changed files, so every turn must
-end clean. The full authoring loop:
+If the go-quality hooks are installed, they run `gofmt` on edited files, and
+`go vet ./...`, `go test ./...`, and `golangci-lint run` on any module with
+changed files at the end of a turn, so every turn must end clean. Otherwise run
+these yourself before calling a change done. The full authoring loop:
 
 ```bash
+gofmt -w <changed files>
 go build ./...
 go vet ./...
 go test ./...
 golangci-lint run ./...
 ```
 
-Drive all four to green before opening a PR; a failure is the author's job to
+Drive all of them to green before opening a PR; a failure is the author's job to
 fix, not defer. Don't suppress a lint with a blanket `//nolint` to dodge a real
 issue. **CI owns `gofmt`, `go vet`, and `golangci-lint` formatting** — a
 reviewer shouldn't re-flag those unless they point at a genuine correctness bug

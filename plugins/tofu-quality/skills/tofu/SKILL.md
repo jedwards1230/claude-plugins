@@ -26,10 +26,9 @@ blocks in the "Recent Releases" section below (drop the oldest, add the newest;
 bump the knowledge-base id when content meaningfully changes), verifying against
 the per-version branch changelog (raw.githubusercontent.com/opentofu/opentofu/vX.Y/CHANGELOG.md). -->
 
-Shared domain knowledge for authoring and reviewing OpenTofu/Terraform. The
-tofu-developer applies it while writing HCL and driving the fmt/validate gates
-to green; the tofu-reviewer applies it while critiquing a diff. Same knowledge,
-two jobs. Where a project has adopted OpenTofu/Terraform without a deep house
+Shared domain knowledge for authoring and reviewing OpenTofu/Terraform. Apply it
+both when writing HCL and when reviewing a diff. Where a project has adopted
+OpenTofu/Terraform without a deep house
 corpus of past `.tf` authoring to imitate, lean on general OpenTofu/Terraform
 best practices, lightly anchored to the project's tooling (your IaC repo, an
 ephemeral assessment-VM template).
@@ -107,8 +106,9 @@ infrastructure, and the reviewer runs nothing state-mutating (`apply`,
 
 ## Quality Gates & Tooling
 
-The tofu-quality plugin ships PostToolUse/Stop hooks that run `tofu fmt` and
-`tofu validate`. The authoring loop:
+If the tofu-quality hooks are installed, they run `tofu fmt` and `tofu validate`
+on what changed. Otherwise run them yourself before calling a change done. The
+authoring loop:
 
 ```bash
 tofu fmt

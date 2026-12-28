@@ -28,10 +28,11 @@ knowledge-base id when content meaningfully changes), verifying against:
   ansible-core: https://github.com/ansible/ansible/blob/devel/changelogs/CHANGELOG-v2.NN.rst
   ansible-lint: https://github.com/ansible/ansible-lint/releases -->
 
-Shared domain knowledge for authoring and reviewing Ansible. The
-ansible-developer applies it while writing playbooks/roles and driving the
-lint/syntax gates to green; the ansible-reviewer applies it while critiquing a
-diff. Same knowledge, two jobs. Lint and syntax-check validate *structure*, not
+Shared domain knowledge for authoring and reviewing Ansible. Apply it both when
+writing playbooks and roles and when reviewing a diff. If the ansible-quality
+hooks are installed, they run `ansible-lint` and the syntax check on what
+changed; otherwise run both yourself before calling a change done. Lint and
+syntax-check validate *structure*, not
 *behavior* — a playbook can be lint-clean and syntax-valid yet non-idempotent or
 wrong at runtime, so the doctrine below carries the weight the tools can't.
 

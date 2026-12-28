@@ -10,8 +10,9 @@ description: >-
   a new version lands, or a delegated brief to merge a PR and then verify the
   resulting tag, release and image. Load it before starting such a task, and
   proactively right after any merge to the default branch, where ci-watch stops.
-  It streams publish and failure transitions through the Monitor tool instead of
-  polling by hand for one or many repos. Short triggers: "watch the release",
+  It streams publish and failure transitions from a background watcher (the
+  Monitor tool where there is one) instead of polling by hand for one or many
+  repos. Short triggers: "watch the release",
   "is the release out yet", "wait for the new image on ghcr". Not for writing
   release notes or changelogs, nor for watching CI checks on an open PR (that is
   ci-watch).
@@ -36,7 +37,7 @@ permalink: tooling/claude-plugins/plugins/git-tooling/skills/release-watch/skill
 
 # Release Watch
 
-Watch a release through to publication without manually polling. This skill is the sibling of `ci-watch`: where ci-watch ends — at `MERGED` — release-watch begins. After a merge to the default branch, the release workflow fires and publishes a git tag + GitHub Release and, for many repos, a new container/chart image to GHCR. This skill invokes the `Monitor` tool with `release-watch.py`, which emits one notification per state transition and exits when every watched target reaches a terminal state.
+Watch a release through to publication without manually polling. This skill is the sibling of `ci-watch`: where ci-watch ends — at `MERGED` — release-watch begins. After a merge to the default branch, the release workflow fires and publishes a git tag + GitHub Release and, for many repos, a new container/chart image to GHCR. This skill runs `release-watch.py` in the background, which prints one line per state transition and exits when every watched target reaches a terminal state.
 
 It covers **both halves** of a release in one call:
 
@@ -49,26 +50,9 @@ It covers **both halves** of a release in one call:
 
 Run release-watch **after a PR merges** when that merge is expected to cut a release — i.e. it carries a `semver:*` label, or the repo releases on every push to main. It's the natural follow-on to ci-watch: ci-watch reports `MERGED`, then release-watch confirms the release actually published.
 
-- **It's safe to start unconditionally.** The Monitor backgrounds itself and self-times-out, exiting the moment every watched target reaches a terminal state. It never blocks other work.
-- **Watch the whole release.** If the release publishes both a GitHub Release **and** a GHCR image (the common case for a service repo), watch both in one Monitor call (`owner/repo --ghcr owner/pkg`) rather than starting two watchers.
+- **In the background it's safe to start unconditionally.** A background watch never blocks other work, and ends at its time cap or the moment every watched target reaches a terminal state. Without background jobs the watch blocks the session: finish your other work first.
+- **Watch the whole release.** If the release publishes both a GitHub Release **and** a GHCR image (the common case for a service repo), watch both in one call (`owner/repo --ghcr owner/pkg`) rather than starting two watchers.
 - **The valid skip** is a merge that cuts no release (no `semver:*` label on an opt-in repo, a docs/chore-only change). If no release is expected, don't start a watcher.
-
-## Current Repository State (Injected)
-
-**Repository:**
-```
-!`gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || echo "(not in a github repo)"`
-```
-
-**Latest release:**
-```
-!`gh release list -L 3 2>/dev/null || echo "(no releases)"`
-```
-
-**Most recent release workflow run:**
-```
-!`gh run list --workflow release.yml -L 1 --json status,conclusion,headBranch,createdAt -q '.[] | "\(.status)/\(.conclusion // "—") on \(.headBranch) @ \(.createdAt)"' 2>/dev/null || echo "(no release.yml runs)"`
-```
 
 ## How to Use
 
@@ -85,18 +69,30 @@ Run release-watch **after a PR merges** when that merge is expected to cut a rel
 
 `--tag T` binds to the **immediately preceding** target (the repo or `--ghcr` package it follows). GHCR package names may be nested (`owner/charts/hermes`); a bare `owner/repo` (exactly two segments) is always a repo target — packages must use `--ghcr`.
 
-### Step 2 — Invoke the Monitor tool
+### Step 2 — Start the watch
+
+`scripts/release-watch.py` is in this skill's folder, the one that holds this file. Write its absolute path in place of `<skill folder>`, and always run it with `python3` so that it doesn't depend on the executable bit.
+
+**With a background monitor** that turns each output line into a notification, use that. In Claude Code it is the `Monitor` tool:
 
 ```
 Monitor(
   description: "Release for owner/repo",
-  command: "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/release-watch.py\" <targets>",
+  command: "python3 '<skill folder>/scripts/release-watch.py' <targets>",
   persistent: false,
   timeout_ms: 1800000
 )
 ```
 
-**Always invoke via `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release-watch.py"`** — do not call the script directly. This avoids depending on the executable bit surviving installation.
+**Without one**, add `--wait SECONDS`. The script then ends when every target is done, as soon as one fails (exit 1), or when the time is up with the release still in flight (exit 124; run it again):
+
+```bash
+python3 '<skill folder>/scripts/release-watch.py' --wait 600 <targets>
+```
+
+- If long commands move to the background and report back when they end (omp), use a longer wait, such as 3300, with the command's own timeout set above it, and carry on with other work.
+- If the command holds the session until it ends (Pi), say what you are waiting for first, and keep `--wait` at 600 or less.
+- Without `--tag`, each run compares against what is published when it starts. Before you run it again, check `gh release view` for a release that landed in between, or pass `--tag`.
 
 Argument forms (mix freely in one call):
 - Repo release: `... release-watch.py owner/repo`
@@ -104,9 +100,9 @@ Argument forms (mix freely in one call):
 - GHCR package: `... release-watch.py --ghcr owner/pkg`
 - Both halves: `... release-watch.py owner/svc --ghcr owner/svc --tag v1.4.0`
 
-### Step 3 — Pick `timeout_ms`
+### Step 3 — Pick the time cap
 
-The script exits naturally when all targets reach a terminal state, so `timeout_ms` is just a safety cap. Releases usually publish within a few minutes of the workflow firing, but artifact builds (images, charts) can take longer.
+The script exits naturally when all targets reach a terminal state, so the cap is just a safety net. Releases usually publish within a few minutes of the workflow firing, but artifact builds (images, charts) can take longer. For the `Monitor` tool:
 
 | Scenario | `timeout_ms` | `persistent` |
 |---|---|---|
@@ -114,11 +110,11 @@ The script exits naturally when all targets reach a terminal state, so `timeout_
 | Release with image/chart build | `3600000` (60 min, max) | `false` |
 | Unpredictable / "keep watching" | any | `true` |
 
-If the Monitor times out before publication, tell the user and offer to re-invoke.
+If the watch times out before publication, tell the user and offer to start it again.
 
-### Step 4 — Act on notifications
+### Step 4 — Act on what it prints
 
-Each notification line is `<target>: <signature>`:
+Each line is `<target>: <signature>`:
 
 | Line | Meaning |
 |---|---|
@@ -145,7 +141,7 @@ How to react:
 - **`not published yet (waiting)`** — the package 404s but the watch keeps polling. On a first-ever publish the package legitimately doesn't exist until the release run pushes the image (minutes later), so this is expected early on, not a failure. It only becomes terminal if it stays 404 for the whole grace window.
 - **`INACCESSIBLE`** — either the GHCR package is private and this token lacks `read:packages` (a 401/403 scope denial — terminal at once), or it stayed 404 for the entire grace window and never appeared (terminal after the window). The watch continues for any other targets and exits non-zero. To read private packages, the `gh` token needs the `read:packages` scope (public packages read anonymously).
 
-If the user changes their mind mid-watch, call `TaskStop` to cancel early.
+If the user changes their mind mid-watch, stop the background task (`TaskStop` in Claude Code).
 
 ## Notes
 
@@ -155,5 +151,5 @@ If the user changes their mind mid-watch, call `TaskStop` to cancel early.
 - **No-`--tag` GHCR** watches for any *new* tag (set difference vs the start baseline) **or** the reference tag (`latest`, or your `--tag`) repointing to a new digest — so both "new immutable version tag" and "moving `latest` re-pushed to a new build" count as a publish.
 - **Repo release** anchors on the most recent run of the release workflow (file basename `release.yml`/`auto-release.yml`, or a workflow whose name contains "release") plus `releases/latest`. A change to `releases/latest` vs the baseline is the publish signal; the workflow run's conclusion is what makes a *failure* visible instead of silent.
 - **Already-published detection**: pass `--tag` for a tag that already exists and the script reports it and exits immediately (like ci-watch detecting an already-merged PR).
-- The script's stdout is one notification per line; lines within 200ms are batched by the Monitor tool.
+- The script prints one state change per line. Claude Code's Monitor tool batches lines within 200ms.
 - For a one-shot snapshot without watching, use `gh release view <tag>` or `gh run list --workflow release.yml -L 1`.

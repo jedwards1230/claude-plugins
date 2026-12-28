@@ -7,8 +7,10 @@ review status are reported as intermediate milestones (with a READY flag
 when a PR is mergeable), but the watcher keeps polling until the PR is
 actually merged or closed.
 
-Designed to be invoked via the Monitor tool from the ci-watch skill —
-each stdout line becomes a notification.
+Run it under a background monitor that turns each stdout line into a
+notification (Claude Code's Monitor tool). Without one, pass --wait: the
+watcher then returns at the first line that needs attention, or when the time
+is up.
 
 Usage:
     ci-watch.py                       # watch all open PRs in current repo
@@ -19,6 +21,12 @@ Usage:
 
 Forms mix freely, e.g.:
     ci-watch.py -R me/api 12 13 me/web#4   # PRs 12,13 in me/api + PR 4 in me/web
+
+Options:
+    --wait SECONDS   stop at the first line that needs attention (exit 0), or
+                     after SECONDS without one (exit 124)
+    --until REGEX    with --wait: which lines need attention, instead of the
+                     default (ready, failed, blocked, reviewed, merged, ...)
 
 Env:
     GIT_TOOLING_CI_POLL_SECONDS   poll interval in seconds (default 30)
@@ -36,6 +44,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -54,6 +63,11 @@ ERROR_BACKOFF_MAX_SECONDS = 300
 # N. Kept modest to stay well under GitHub's GraphQL node/complexity limits
 # given the per-PR reviewThreads/contexts/latestReviews pages below.
 BATCH_CHUNK = 10
+# Lines that end a --wait run. BLOCKED counts only once no check is pending: a
+# PR with required checks is blocked for as long as they run.
+ATTENTION = (r"READY|FAIL\[|,CR\b|,U=|CONFLICT|,W=0.*BLOCKED|DRAFT|MERGED|CLOSED"
+             r"|GONE|WARN")
+WAIT_TIMEOUT_EXIT = 124
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -605,6 +619,33 @@ def parse_poll_interval() -> int:
     return value
 
 
+def pop_wait_options(argv: list[str]) -> "tuple[list[str], Optional[int], re.Pattern[str]]":
+    """Split --wait/--until from the target tokens."""
+    rest: list[str] = []
+    wait: Optional[int] = None
+    until: Optional[str] = None
+    tokens = iter(argv)
+    for t in tokens:
+        if t == "--wait":
+            raw = next(tokens, "")
+            if not raw.isdigit() or int(raw) < 1:
+                die(f"--wait needs a number of seconds, got {raw!r}")
+            wait = int(raw)
+        elif t == "--until":
+            until = next(tokens, "")
+            if not until:
+                die("missing pattern for --until")
+        else:
+            rest.append(t)
+    if until is not None and wait is None:
+        die("--until needs --wait")
+    try:
+        return rest, wait, re.compile(until or ATTENTION)
+    except re.error as e:
+        die(f"--until {until!r} is not a valid pattern: {e}")
+        raise  # unreachable; die() exits
+
+
 def next_delay(poll: int, max_streak: int) -> int:
     """Pick the inter-poll sleep.
 
@@ -620,6 +661,8 @@ def next_delay(poll: int, max_streak: int) -> int:
 
 def main(argv: list[str]) -> int:
     poll = parse_poll_interval()
+    argv, wait, until = pop_wait_options(argv)
+    deadline = None if wait is None else time.monotonic() + wait
 
     if not shutil.which("gh"):
         die("gh not found")
@@ -664,8 +707,14 @@ def main(argv: list[str]) -> int:
     # familiar `PR #N` output for the common single-repo case.
     multi_repo = len({r for r, _ in targets}) > 1
 
-    def label(repo: str, pr: int) -> str:
-        return f"{repo}#{pr}" if multi_repo else f"PR #{pr}"
+    needs_attention = False
+
+    def report(repo: str, pr: int, text: str) -> None:
+        nonlocal needs_attention
+        label = f"{repo}#{pr}" if multi_repo else f"PR #{pr}"
+        emit(f"{label}: {text}")
+        if until.search(text):
+            needs_attention = True
 
     emit(f"ci-watch: watching {len(targets)} PR(s) in {repos_list} "
          f"(poll every {poll}s)")
@@ -698,8 +747,8 @@ def main(argv: list[str]) -> int:
                 # previous/prev_draft unchanged.
                 err_streak[key] = err_streak.get(key, 0) + 1
                 if err_streak[key] == ERROR_WARN_THRESHOLD and key not in warned:
-                    emit(f"{label(repo, pr)}: WARN unreadable after "
-                         f"{err_streak[key]} consecutive API errors; still retrying")
+                    report(repo, pr, f"WARN unreadable after {err_streak[key]} "
+                                     f"consecutive API errors; still retrying")
                     warned.add(key)
                 continue
 
@@ -719,7 +768,7 @@ def main(argv: list[str]) -> int:
                 text = sig.text
                 if transition:
                     text = ",".join(transition + ([text] if text else []))
-                emit(f"{label(repo, pr)}: {text}")
+                report(repo, pr, text)
                 # Store the raw signature (without the ephemeral transition
                 # token) so dedup compares like-for-like next round.
                 previous[key] = sig.text
@@ -727,14 +776,24 @@ def main(argv: list[str]) -> int:
                 # State is otherwise unchanged but the draft flag flipped — emit
                 # so the draft transition is never missed (e.g. a re-draft that
                 # doesn't change any other signal).
-                emit(f"{label(repo, pr)}: {','.join(transition + [sig.text])}")
+                report(repo, pr, ",".join(transition + [sig.text]))
 
         if all_terminal:
             emit("ci-watch: all watched PRs reached a terminal state")
             return 0
 
-        max_streak = max(err_streak.values(), default=0)
-        time.sleep(next_delay(poll, max_streak))
+        delay: float = next_delay(poll, max(err_streak.values(), default=0))
+        if deadline is not None:
+            if needs_attention:
+                emit("ci-watch: stopped waiting, a line above needs attention")
+                return 0
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                emit(f"ci-watch: nothing needed attention in {wait}s; "
+                     f"run again to keep waiting")
+                return WAIT_TIMEOUT_EXIT
+            delay = min(delay, remaining)
+        time.sleep(delay)
 
 
 if __name__ == "__main__":

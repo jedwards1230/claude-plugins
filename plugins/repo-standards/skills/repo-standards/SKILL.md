@@ -261,8 +261,9 @@ route capture and attachment steps to the [testing guide](references/verificatio
 
 ## Audit — what's live vs the standard
 
-Use the read-only `repo-standards-auditor` agent for content review, not just the settings
-script. It reports documentation health, verification readiness and enforcement separately.
+Review the content too, not just the settings script: with the read-only `repo-standards-auditor`
+agent where it is installed, otherwise by reading the files yourself without changing anything.
+Report documentation health, verification readiness and enforcement separately.
 
 `scripts/repo-standards-audit.sh` is a portable audit helper — no monorepo assumptions, no
 hardcoded owner/org, works against any repo you point it at (a `gh`-authenticated slug or a
@@ -291,7 +292,7 @@ releases, Pages, environments, autolinks, interaction limits, and custom propert
 `n/a` on this user account — org-only).
 
 ```bash
-DIR=scripts   # this skill's scripts/ dir (next to SKILL.md)
+DIR='<skill folder>/scripts'   # absolute path of the folder that holds this SKILL.md
 
 $DIR/repo-standards-audit.sh                              # current repo (from cwd)
 $DIR/repo-standards-audit.sh org/repo-a org/repo-b        # explicit slugs

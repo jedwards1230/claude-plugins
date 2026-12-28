@@ -10,8 +10,8 @@ Git tooling for Claude Code. Branch and push guards, merged-branch cleanup, PR-a
 - **Force-push guard** (hook) — routes a `git push` through the permission prompt when it uses a *non-lease* force (`--force`/`-f`/`+refspec`) or targets the repo's default/protected branch. Stays silent for the normal feature-branch flow, including pre-approved `--force-with-lease` rebase hygiene on feature branches. Catches the case where a *subagent* is instructed to force-push (settings don't gate subagent Bash; this hook does).
 - **`wt-done`** (bin) — finish a single merged branch: verifies it's actually merged, then checks out + pulls the default branch, removes the worktree, deletes the local branch, and prunes. Handles the two chronic failure modes of hand-rolling this: a squash-merged branch that `git branch -d` refuses (falls back to `-D`, but only because the merge was already verified), and a dirty worktree that `git worktree remove` refuses (`--force` required, with the discarded state printed first). Single-target only — never a bulk sweep.
 - **`gh-resolve-threads`** (bin) — list a PR's unresolved review threads, or resolve specific ones by id, without hand-writing the GraphQL each time. Paginates past the 100-thread-per-page GraphQL limit. No `--resolve-all` — resolution stays per-thread, on purpose.
-- **CI status watching** (skill `ci-watch`) — invoke the `Monitor` tool with a bundled poller that streams pass/fail/pending/review/merge transitions for open PRs and exits when every watched PR is merged or closed. Reports a `READY` milestone when a PR is mergeable, then keeps watching until the actual merge. Only runs when you ask for it; no always-on background process.
-- **Release watching** (skill `release-watch`) — the sibling of `ci-watch` that begins where it ends (at `MERGED`). Invoke the `Monitor` tool with a bundled poller that follows a release through to publication: the GitHub release workflow run, the git tag + GitHub Release, **and** GHCR container/chart package publishes (a new image version — or a moving tag like `latest` repointed to a new digest — at `ghcr.io/<owner>/<pkg>`, incl. nested names like `charts/hermes`). Emits on success **and** failure terminals (a failed release workflow is surfaced, never silent). Public GHCR packages read anonymously; private ones need the `gh` token to carry `read:packages` (else that target fails gracefully without crashing the watch).
+- **CI status watching** (skill `ci-watch`) — run a bundled poller in the background (the `Monitor` tool in Claude Code) that streams pass/fail/pending/review/merge transitions for open PRs and exits when every watched PR is merged or closed. Reports a `READY` milestone when a PR is mergeable, then keeps watching until the actual merge. Only runs when you ask for it; no always-on background process.
+- **Release watching** (skill `release-watch`) — the sibling of `ci-watch` that begins where it ends (at `MERGED`). Run a bundled poller in the background (the `Monitor` tool in Claude Code) that follows a release through to publication: the GitHub release workflow run, the git tag + GitHub Release, **and** GHCR container/chart package publishes (a new image version — or a moving tag like `latest` repointed to a new digest — at `ghcr.io/<owner>/<pkg>`, incl. nested names like `charts/hermes`). Emits on success **and** failure terminals (a failed release workflow is surfaced, never silent). Public GHCR packages read anonymously; private ones need the `gh` token to carry `read:packages` (else that target fails gracefully without crashing the watch).
 
 ## Prerequisites
 
@@ -157,7 +157,7 @@ Activates on prompts like:
 
 It also activates proactively right after `gh pr create` or a push to a branch with an open PR, and steers away from writing CI workflow files. Trigger evals for it live in `evals/` (`claude plugin eval plugins/git-tooling --ablation none --runs 2`).
 
-Internally invokes the `Monitor` tool with `scripts/ci-watch.py`. The script polls open-PR status every 30s (60s once all PRs are ready), emits one notification per state transition, and exits when every watched PR is merged or closed. Use `TaskStop` to cancel early.
+Runs `skills/ci-watch/scripts/ci-watch.py` under the `Monitor` tool. The script polls open-PR status every 30s, prints one line per state transition, and exits when every watched PR is merged or closed. Use `TaskStop` to cancel early. For a coding agent without a background monitor, `--wait SECONDS` makes the script return at the first line that needs attention, or exit 124 when the time is up.
 
 ### Release watch skill
 
@@ -175,7 +175,7 @@ Activates on prompts like:
 
 Trigger evals for it are the `release-watch-*` cases in `evals/` (`claude plugin eval plugins/git-tooling --ablation none --runs 2 --case 'release-watch-*'`).
 
-Internally invokes the `Monitor` tool with `scripts/release-watch.py`. Argument forms mix freely in one call:
+Runs `skills/release-watch/scripts/release-watch.py` under the `Monitor` tool; `--wait SECONDS` caps the run for a coding agent without one. Argument forms mix freely in one call:
 
 ```
 release-watch.py owner/repo                       # release workflow run + newest release tag

@@ -72,6 +72,7 @@ while [[ "$i" -lt "$n" ]]; do
       ;;
     --resolve)
       i=$((i + 1))
+      [[ "$i" -lt "$n" && "${args[$i]}" != --* ]] || error "--resolve requires at least one thread id"
       while [[ "$i" -lt "$n" ]]; do
         nxt="${args[$i]}"
         case "$nxt" in
@@ -134,6 +135,10 @@ query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   }
 }'
 
+# gh can print warnings on success, so its stderr must stay out of the JSON.
+ERR_FILE="$(mktemp)"
+trap 'rm -f "$ERR_FILE"' EXIT
+
 all_threads="[]"
 cursor=""
 page=0
@@ -144,12 +149,12 @@ while :; do
   # (macOS system bash is 3.2), which this plugin targets.
   if [[ -n "$cursor" ]]; then
     call_ok=true
-    resp="$(gh api graphql -f query="$QUERY" -F owner="$owner" -F name="$name" -F number="$PR_NUMBER" -F cursor="$cursor" 2>&1)" || call_ok=false
+    resp="$(gh api graphql -f query="$QUERY" -F owner="$owner" -F name="$name" -F number="$PR_NUMBER" -F cursor="$cursor" 2>"$ERR_FILE")" || call_ok=false
   else
     call_ok=true
-    resp="$(gh api graphql -f query="$QUERY" -F owner="$owner" -F name="$name" -F number="$PR_NUMBER" 2>&1)" || call_ok=false
+    resp="$(gh api graphql -f query="$QUERY" -F owner="$owner" -F name="$name" -F number="$PR_NUMBER" 2>"$ERR_FILE")" || call_ok=false
   fi
-  $call_ok || error "gh api graphql failed on page $page: $resp"
+  $call_ok || error "gh api graphql failed on page $page: $(cat "$ERR_FILE")$resp"
 
   errors="$(printf '%s' "$resp" | jq -r '.errors // empty' 2>/dev/null || true)"
   [[ -z "$errors" ]] || error "GraphQL error on page $page: $errors"
@@ -170,7 +175,7 @@ if [[ "${#RESOLVE_IDS[@]}" -gt 0 ]]; then
   any_fail=false
   for tid in "${RESOLVE_IDS[@]}"; do
     # shellcheck disable=SC2016 # $id is a GraphQL variable, not shell
-    if out="$(gh api graphql -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id isResolved } } }' -F id="$tid" 2>&1)"; then
+    if out="$(gh api graphql -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id isResolved } } }' -F id="$tid" 2>"$ERR_FILE")"; then
       is_resolved="$(printf '%s' "$out" | jq -r '.data.resolveReviewThread.thread.isResolved // empty' 2>/dev/null || true)"
       if [[ "$is_resolved" == "true" ]]; then
         printf '%s: resolved\n' "$tid"
@@ -179,7 +184,7 @@ if [[ "${#RESOLVE_IDS[@]}" -gt 0 ]]; then
         any_fail=true
       fi
     else
-      printf '%s: FAILED -- %s\n' "$tid" "$out" >&2
+      printf '%s: FAILED -- %s\n' "$tid" "$(cat "$ERR_FILE")$out" >&2
       any_fail=true
     fi
   done

@@ -20,9 +20,8 @@ permalink: tooling/claude-plugins/plugins/swift-quality/skills/swift/skill
 
 Knowledge base: swift-quality/2026.07
 
-Shared domain knowledge for authoring and reviewing Swift. The swift-developer
-applies it while writing; the swift-reviewer applies it while critiquing. Same
-knowledge, two jobs.
+Shared domain knowledge for authoring and reviewing Swift. Apply it both when
+writing and when reviewing.
 
 ## The archetype
 
@@ -139,17 +138,19 @@ observations:
 
 ## Quality Gates & Tooling
 
-The swift-quality plugin's hooks are config-gated where Swift has no single
-canonical tool: auto-format on edit runs only when the repo declares a
-formatter config (`.swiftformat` → SwiftFormat, `.swift-format` → Apple
-swift-format); SwiftLint runs on modified files only when the repo has a
-root `.swiftlint.yml`. The Stop-event test gate dispatches `swift test`
-per-package on the SPM package owning each modified file (skipping iOS-only
-packages that can't build on the host).
+If the swift-quality hooks are installed, they run the first three checks on
+what changed; otherwise run them yourself before calling a change done:
 
-**App-target code is not hook-gated** — xcodebuild + simulator is minutes per
-run. Before handing off a PR that touches app-target Swift, run the repo's CI
-commands yourself; the CI-mirroring loop is:
+- **Format** changed files only when the repo declares a formatter config
+  (`.swiftformat` → SwiftFormat, `.swift-format` → Apple swift-format).
+- **Lint** them with SwiftLint only when the repo has a root `.swiftlint.yml`.
+- **Test** with `swift test` in each SPM package that owns a changed file. Skip
+  iOS-only packages that can't build on the host, and say so.
+- **App-target code is never hook-gated** — xcodebuild + simulator is minutes
+  per run, and needs macOS with Xcode. Before handing off a PR that touches it,
+  run the repo's CI commands yourself.
+
+The CI-mirroring loop is:
 
 ```bash
 swift test                        # from each touched package dir

@@ -24,7 +24,8 @@ noise, huge files, subagent layout).
 
 ## CLI
 
-The plugin's `bin/` is on `PATH` while it's enabled, so call `sessions` directly:
+`sessions` is on `PATH` (in Claude Code, through this plugin's `bin/`), so call it directly. It
+reads Claude Code transcripts only, not the sessions of other coding agents:
 
 ```
 sessions ls    [--days N] [--project SLUG] [--limit K] [--json]   # list sessions: date, id, project, msg count, opening prompt
