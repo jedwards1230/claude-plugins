@@ -11,8 +11,7 @@ Plugins with personal or homelab-specific conventions are maintained separately 
 /plugin install <plugin-name>@jedwards1230-plugins
 ```
 
-Browse [`plugins/`](plugins/) for what's available; for example, [`animated-short`](plugins/animated-short/)
-makes short narrated animated films (explainers, stories, promos) from one round of questions.
+Browse [`plugins/`](plugins/) for what's available.
 
 [repo-standards](plugins/repo-standards/skills/repo-standards/SKILL.md) covers GitHub settings,
 [task-based documentation](plugins/repo-standards/skills/repo-standards/references/knowledge-base.md)

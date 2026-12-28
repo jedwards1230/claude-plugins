@@ -4,7 +4,7 @@
     "name": "jedwards1230"
   },
   "metadata": {
-    "version": "27.0.6"
+    "version": "28.0.0"
   },
   "plugins": [
     {
@@ -55,7 +55,7 @@
     {
       "name": "review-team",
       "source": "./plugins/review-team",
-      "description": "Dynamic review team composition with 14 stack-agnostic specialist agents (including a workflow-first UX/interaction evaluator, an adversarial devils-advocate, a pre-publication safety auditor, and a Claude Code config reviewer) for collaborative, multi-angle review using Claude Code agent teams"
+      "description": "14 stack-agnostic specialist review agents (including a workflow-first UX/interaction evaluator, an adversarial devils-advocate, a pre-publication safety auditor, and a Claude Code config reviewer) for multi-angle review"
     },
     {
       "name": "sessions",
@@ -71,11 +71,6 @@
       "name": "screenshotter",
       "source": "./plugins/screenshotter",
       "description": "A generic, agent-only UI screenshotter — autonomously captures, self-verifies, and returns screenshots of any app, UI, or web page, keeping the noisy capture loop out of the parent conversation. For web capture it uses a project-configured Playwright MCP server (template + setup in the README)."
-    },
-    {
-      "name": "animated-short",
-      "source": "./plugins/animated-short",
-      "description": "Make short animated films about anything (explainers, stories, promos): one batched intake round, research with a claims ledger, generated voice, music and sticker art on a bundled deterministic canvas engine, persona and critic review gates, and delivery as a live page, MP4s, captions and a transcript, with spend capped by a ledger"
     }
   ]
 }

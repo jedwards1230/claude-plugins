@@ -1,6 +1,6 @@
 # review-team
 
-Dynamic review team composition with specialized, stack-agnostic agents for collaborative, multi-angle review using Claude Code agent teams.
+Specialized, stack-agnostic agents for multi-angle review.
 
 ## Agent Roster
 
@@ -22,17 +22,6 @@ Dynamic review team composition with specialized, stack-agnostic agents for coll
 
 Every agent is generic and reusable — no project-, framework-, or tool-specific assumptions. Each inherits the session's tools, so any agent can both review and do the work in its domain.
 
-## Usage
-
-The skill activates automatically when discussing team reviews:
-
-```
-> Let's have the team review this
-> Get the full review panel on this service
-> Do a team security audit of this codebase
-> Review this PR as a team
-```
-
 ## Team Compositions
 
 | Recipe | Agents | When |
@@ -46,9 +35,9 @@ The skill activates automatically when discussing team reviews:
 | **Claude config** | `claude-config-reviewer` + `technical-writer` | Reviewing AGENTS.md/CLAUDE.md, rules, agents, hooks, and settings |
 | **Comprehensive** | Most of the roster | Major service review, architectural assessment |
 
-See the skill file for the team-composition index, and each agent's definition in `agents/` for its full brief.
+See each agent's definition in `agents/` for its full brief.
 
 ## Prerequisites
 
-- `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` in your Claude Code settings.json
+- `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` in your Claude Code settings.json, only to run the agents as an agent team
 - Agent definition files in the `agents/` directory
