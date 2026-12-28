@@ -432,6 +432,20 @@ sa_push_command() {
   return $rc
 }
 
+# ── Record of completed pushes ────────────────────────────────────────────────
+# $SA_STATE/synced/<session> holds "<state signature> <targets fingerprint>" from
+# the last push that succeeded on every enabled target. Written here for all push
+# paths (hook, drain, backfill); read by backfill to skip what's up to date.
+sa_synced_marker() { printf '%s/synced/%s' "$SA_STATE" "$1"; }
+
+# Changes when an enabled target is added or edited, or the host name (part of
+# the destination) changes, so every session is then offered to the targets again.
+sa_targets_fingerprint() {
+  { printf '%s\n' "$SA_HOST"
+    jq -cS '[.targets[]? | select(.enabled == true)]' "$SA_CONFIG" 2>/dev/null
+  } | cksum | tr ' ' '-'
+}
+
 # ── Push one mirrored session to every enabled target ─────────────────────────
 # sa_sync_session <mirror-src-dir> <project> <session>
 # Returns 0 only if ALL enabled targets succeeded (so callers can safely
@@ -448,6 +462,13 @@ sa_sync_session() {
   fi
   sa_acquire_lock "sync-$session" || { sa_log "sync: $session already syncing — skip"; return 1; }
 
+  # Read both BEFORE pushing: if the hook updates the mirror mid-push, the marker
+  # is then already out of date and the next backfill pushes again.
+  local sig fp marker
+  sig="$(cat "$SA_STATE/$session" 2>/dev/null)"
+  fp="$(sa_targets_fingerprint)"
+  marker="$(sa_synced_marker "$session")"
+
   local all_ok=0 count=0 tj
   # Heredoc (not a pipe) so the loop runs in this shell and all_ok survives.
   while IFS= read -r tj; do
@@ -457,6 +478,11 @@ sa_sync_session() {
   done <<EOF
 $(jq -c '.targets[]? | select(.enabled == true)' "$SA_CONFIG" 2>/dev/null)
 EOF
+
+  if [ "$all_ok" -eq 0 ] && [ -n "$sig" ]; then
+    { mkdir -p "$SA_STATE/synced" && printf '%s %s' "$sig" "$fp" > "$marker"; } 2>/dev/null \
+      || sa_log "warning: cannot write $marker — backfill will push $session again"
+  fi
 
   sa_release_lock "sync-$session"
   [ "$count" -eq 0 ] && sa_log "sync: $session — no enabled remote targets"

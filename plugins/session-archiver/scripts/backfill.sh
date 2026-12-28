@@ -87,30 +87,20 @@ is_excluded() {
 }
 
 # ── Remote push, once per change ──────────────────────────────────────────────
-# $SYNCED/<uuid> records what the last fully successful push covered: the
-# session's state signature plus a fingerprint of the enabled targets. Without
-# it, every timer tick would open connections for every session ever archived.
-SYNCED="$SA_STATE/synced"
-TARGETS_FP=""
-if [ "$DO_REMOTE" = 1 ] && [ "$SA_MODE" != "local-only" ]; then
-  mkdir -p "$SYNCED" 2>/dev/null || sa_log "warning: cannot create $SYNCED — every session will be re-pushed each run"
-  # Editing, adding or enabling a target (or a new host name, which is part of
-  # the destination) changes this, so everything is offered to the targets again.
-  TARGETS_FP="$({ printf '%s\n' "$SA_HOST"; jq -cS '[.targets[]? | select(.enabled == true)]' "$SA_CONFIG" 2>/dev/null; } | cksum | tr ' ' '-')"
-fi
+# sa_sync_session records each fully successful push; skip sessions whose
+# current signature already reached the current targets. Without this, every
+# timer tick would open connections for every session ever archived.
+TARGETS_FP="$(sa_targets_fingerprint)"
 
 # push_remote <project> <uuid> <sig>
-# <sig> must describe the mirrored copy as it was BEFORE the push: if the hook
-# updates the mirror mid-push, the marker is then already out of date and the
-# next run pushes again.
 push_remote() {
-  local project="$1" uuid="$2" want="$3 $TARGETS_FP" marker="$SYNCED/$2"
+  local project="$1" uuid="$2" sig="$3"
   [ "$DO_REMOTE" = 1 ] && [ "$SA_MODE" != "local-only" ] || return 0
-  if [ "$FORCE_REMOTE" = 0 ] && [ -f "$marker" ] && [ "$(cat "$marker" 2>/dev/null)" = "$want" ]; then
+  if [ "$FORCE_REMOTE" = 0 ] \
+     && [ "$(cat "$(sa_synced_marker "$uuid")" 2>/dev/null)" = "$sig $TARGETS_FP" ]; then
     return 0
   fi
   if sa_sync_session "$(sa_dest_dir "$project" "$uuid")" "$project" "$uuid"; then
-    printf '%s' "$want" > "$marker" 2>/dev/null || true
     pushed=$((pushed + 1))
   else
     push_failed=$((push_failed + 1))

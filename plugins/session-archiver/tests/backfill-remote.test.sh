@@ -96,6 +96,20 @@ expect "--force-remote --dry-run pushes nothing" "" --force-remote --dry-run
 expect "--force-remote pushes everything again" "a s1,a s2,b s1,b s2" --force-remote
 expect "and the next --remote run is quiet" "" --remote
 
+# The hook's own push counts: backfill must not repeat it. "blocking" runs the
+# hook's push in the foreground, so there is nothing to wait for.
+write_config blocking a b
+echo more >> "$PROJECTS/proj/s1.jsonl"
+: > "$PUSHES"
+jq -nc --arg t "$PROJECTS/proj/s1.jsonl" '{transcript_path:$t, hook_event_name:"SessionEnd"}' \
+  | bash "$SCRIPT_DIR/../hooks/archive.sh"
+if [ "$(sort "$PUSHES" | paste -sd, -)" = "a s1,b s1" ]; then
+  pass=$((pass + 1)); echo "ok: the hook pushes a changed session"
+else
+  fail=$((fail + 1)); echo "FAIL: the hook pushes a changed session"
+fi
+expect "backfill does not repeat the hook's push" "" --remote
+
 write_config local-only a
 expect "local-only never pushes" "" --force-remote
 
