@@ -66,7 +66,7 @@ Run ci-watch **after every PR you open or push to** — not only when the user e
 
 `scripts/ci-watch.py` is in this skill's folder, the one that holds this file. Write its absolute path in place of `<skill folder>`, and always run it with `python3` so that it doesn't depend on the executable bit.
 
-**With a background monitor** that turns each output line into a notification, use that. In Claude Code it is the `Monitor` tool:
+**With a background monitor** that turns each output line into a notification, use that. In Claude Code it is the `Monitor` tool; always use it there, and load it first if it is listed as a deferred tool:
 
 ```
 Monitor(
@@ -77,7 +77,7 @@ Monitor(
 )
 ```
 
-**Without one**, add `--wait SECONDS`. The script then returns at the first line that needs you (exit 0), or when the time is up (exit 124):
+**Only without one**, add `--wait SECONDS`. The script then returns at the first line that needs you (exit 0), or when the time is up (exit 124):
 
 ```bash
 python3 '<skill folder>/scripts/ci-watch.py' --wait 600 <PR#>

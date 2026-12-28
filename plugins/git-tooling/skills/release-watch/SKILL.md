@@ -73,7 +73,7 @@ Run release-watch **after a PR merges** when that merge is expected to cut a rel
 
 `scripts/release-watch.py` is in this skill's folder, the one that holds this file. Write its absolute path in place of `<skill folder>`, and always run it with `python3` so that it doesn't depend on the executable bit.
 
-**With a background monitor** that turns each output line into a notification, use that. In Claude Code it is the `Monitor` tool:
+**With a background monitor** that turns each output line into a notification, use that. In Claude Code it is the `Monitor` tool; always use it there, and load it first if it is listed as a deferred tool:
 
 ```
 Monitor(
@@ -84,7 +84,7 @@ Monitor(
 )
 ```
 
-**Without one**, add `--wait SECONDS`. The script then ends when every target is done, as soon as one fails (exit 1), or when the time is up with the release still in flight (exit 124; run it again):
+**Only without one**, add `--wait SECONDS`. The script then ends when every target is done, as soon as one fails (exit 1), or when the time is up with the release still in flight (exit 124; run it again):
 
 ```bash
 python3 '<skill folder>/scripts/release-watch.py' --wait 600 <targets>
