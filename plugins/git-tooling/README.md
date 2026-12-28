@@ -99,7 +99,8 @@ followed to the end, every newline counts as a separator.
 **Known gaps**, all silent:
 
 - a git command inside `$(...)`, backticks, or a heredoc fed to a shell (`bash <<EOF`)
-- a git command straight after `if`, `while`, `until` or an opening `(` with no space
+- a git command straight after `if`, `while`, `until`, a `case` pattern on the same
+  line (`a) git push`), or an opening `(` with no space
 - the first command of a wrapped body (`bash -c 'git push --force'`)
 - a second `git commit` in a one-line command
 
