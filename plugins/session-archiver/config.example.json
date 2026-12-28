@@ -23,6 +23,9 @@
   "retain_days": 0,
   "max_size_gb": 0,
 
+  "//recheck_hours": "How often backfill.sh --remote pushes an unchanged session again, to restore remote files that went missing. 0 = never.",
+  "recheck_hours": 24,
+
   "//exclude_project_globs": "Glob patterns (matched against the project slug and the real cwd). Sessions in matching projects are never archived.",
   "exclude_project_globs": [],
 

@@ -10,7 +10,8 @@
 # signature the hook uses. Local mirror only by default; pass --remote to also
 # push to enabled targets (when sync_mode is not local-only). A session is pushed
 # once per change: after a full success its signature is recorded, and later runs
-# don't contact the targets for it again.
+# don't contact the targets for it again until the periodic re-check
+# (recheck_hours, default 24), which restores remote files that went missing.
 #
 # Usage:
 #   bash backfill.sh [--dry-run] [--project SUBSTR] [--projects-dir DIR]
@@ -22,7 +23,7 @@
 #   --remote          also push new, changed and not-yet-pushed sessions to
 #                     enabled remote targets
 #   --force-remote    like --remote, but push every session again, even those
-#                     already pushed (e.g. after losing the remote copy)
+#                     already pushed (e.g. right after losing the remote copy)
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -40,7 +41,7 @@ while [ $# -gt 0 ]; do
     --project=*)      PROJECT_FILTER="${1#*=}"; [ -n "$PROJECT_FILTER" ] || { echo "backfill: --project needs a value" >&2; exit 2; } ;;
     --projects-dir)   [ $# -ge 2 ] && [ -n "$2" ] || { echo "backfill: --projects-dir needs a value" >&2; exit 2; }; PROJECTS_DIR="$2"; shift ;;
     --projects-dir=*) PROJECTS_DIR="${1#*=}"; [ -n "$PROJECTS_DIR" ] || { echo "backfill: --projects-dir needs a value" >&2; exit 2; } ;;
-    -h|--help)        sed -n '2,25p' "$0"; exit 0 ;;
+    -h|--help)        sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1 (try --help)" >&2; exit 2 ;;
   esac
   shift
@@ -92,14 +93,29 @@ is_excluded() {
 # timer tick would open connections for every session ever archived.
 TARGETS_FP="$(sa_targets_fingerprint)"
 
+# The marker only says what was pushed, not that it is still there. Once it is
+# this old, push again: that re-creates anything missing on the remote and, on
+# success, renews the marker.
+RECHECK_HOURS="$(sa_cfg '.recheck_hours')"
+case "$RECHECK_HOURS" in
+  '') RECHECK_HOURS=24 ;;
+  *[!0-9]*) sa_log "warning: recheck_hours must be a whole number — using 24"; RECHECK_HOURS=24 ;;
+esac
+
+# already_synced <uuid> <sig>
+already_synced() {
+  local marker; marker="$(sa_synced_marker "$1")"
+  [ "$FORCE_REMOTE" = 0 ] || return 1
+  [ "$(cat "$marker" 2>/dev/null)" = "$2 $TARGETS_FP" ] || return 1
+  [ "$RECHECK_HOURS" -eq 0 ] \
+    || [ $(( $(date +%s) - $(sa_mtime "$marker") )) -lt $(( RECHECK_HOURS * 3600 )) ]
+}
+
 # push_remote <project> <uuid> <sig>
 push_remote() {
   local project="$1" uuid="$2" sig="$3"
   [ "$DO_REMOTE" = 1 ] && [ "$SA_MODE" != "local-only" ] || return 0
-  if [ "$FORCE_REMOTE" = 0 ] \
-     && [ "$(cat "$(sa_synced_marker "$uuid")" 2>/dev/null)" = "$sig $TARGETS_FP" ]; then
-    return 0
-  fi
+  already_synced "$uuid" "$sig" && return 0
   if sa_sync_session "$(sa_dest_dir "$project" "$uuid")" "$project" "$uuid"; then
     pushed=$((pushed + 1))
   else

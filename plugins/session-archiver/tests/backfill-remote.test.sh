@@ -129,6 +129,41 @@ fi
 rmdir "$SESSION_ARCHIVER_DATA/state/s3"
 expect "and the session is pushed once state is writable" "a s3,b s3" --remote
 
+# The periodic re-check repairs a remote copy that went missing. Uses a real
+# rsync target (a local path), since the repair itself is the point.
+if command -v rsync >/dev/null 2>&1; then
+  REMOTE="$SANDBOX/remote"
+  set_recheck() {
+    jq -n --arg m "$SANDBOX/mirror" --arg d "$REMOTE/{session}" --argjson h "$1" \
+      '{enabled:true, local_mirror:$m, sync_mode:"inline", recheck_hours:$h,
+        targets:[{name:"r", type:"rsync", enabled:true, dest:$d}]}
+       | if $h == null then del(.recheck_hours) else . end' > "$SESSION_ARCHIVER_CONFIG"
+  }
+  # check <description> <missing|restored> — run backfill, then look for s1
+  check() {
+    local got=missing
+    bash "$BACKFILL" --projects-dir "$PROJECTS" --remote >/dev/null 2>&1
+    cmp -s "$PROJECTS/proj/s1.jsonl" "$REMOTE/s1/s1.jsonl" && got=restored
+    if [ "$got" = "$2" ]; then pass=$((pass + 1)); echo "ok: $1"
+    else fail=$((fail + 1)); echo "FAIL: $1 (s1 is $got)"; fi
+  }
+  age_marker() { touch -t 200001010000 "$SESSION_ARCHIVER_DATA/state/synced/s1"; }
+
+  set_recheck null
+  check "rsync target gets the session" restored
+  rm -r "$REMOTE/s1"
+  check "a lost remote copy waits for the re-check" missing
+  age_marker
+  check "the re-check (on by default) restores it" restored
+  rm -r "$REMOTE/s1"
+  check "and renews the marker, so the next run is quiet" missing
+  set_recheck 0
+  age_marker
+  check "recheck_hours 0 turns it off" missing
+  set_recheck '"soon"'
+  check "an invalid recheck_hours falls back to the default" restored
+fi
+
 # A long run must keep its lock fresh, or another run reclaims it as stale. The
 # target ages the lock after each push, and only logs if it found it fresh.
 LOCK="$SESSION_ARCHIVER_DATA/locks/backfill.lock"

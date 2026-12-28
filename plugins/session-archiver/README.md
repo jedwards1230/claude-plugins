@@ -175,7 +175,8 @@ It's cheap (compaction is infrequent) with zero downside.
 
 Each run contacts the remote targets only for sessions that still need a push, so
 a short interval stays cheap however large the archive grows. The first run after
-enabling (or upgrading to 0.3.2) pushes everything once.
+enabling (or upgrading to 0.3.2) pushes everything once, and each session is then
+[re-checked](#remote-re-check) daily.
 
 `backfill.sh` takes a lock, so an interval shorter than a slow run is safe — a
 second run that overlaps a still-running one exits cleanly rather than racing it.
@@ -236,12 +237,23 @@ the same `mtime:size` signature the hooks use. Options:
 - `--project SUBSTR` — only sessions whose project slug contains `SUBSTR`
 - `--projects-dir DIR` — scan `DIR` instead of `~/.claude/projects`
 - `--remote` — also push sessions to enabled remote targets (when `sync_mode` is
-  not `local-only`). Each session is pushed **once per change**: a fully
-  successful push is recorded in `state/synced/`, and later runs don't contact
-  the targets for that session until it changes, the previous push failed, or
-  the enabled targets in `config.json` change
-- `--force-remote` — like `--remote`, but push every session again. Use it if the
-  remote copy was deleted or damaged, since backfill doesn't check the remote side
+  not `local-only`). A successful push is recorded in `state/synced/`, and later
+  runs don't contact the targets for that session until it changes, the last push
+  failed, the enabled targets in `config.json` change, or the re-check is due
+- `--force-remote` — like `--remote`, but push every session again right now
+
+### Remote re-check
+
+`backfill.sh --remote` pushes each unchanged session again once its last push is
+`recheck_hours` old (default `24`, `0` = never). That restores remote files that
+were deleted or changed size or modification time. Two limits:
+
+- It covers only sessions whose transcript still exists under
+  `~/.claude/projects` (about 30 days, see `cleanupPeriodDays`), because backfill
+  scans that directory. Older sessions stay in the local mirror but aren't
+  re-checked.
+- An rsync target compares size and modification time, so it doesn't notice
+  corruption that leaves both unchanged.
 
 ## Retention
 
