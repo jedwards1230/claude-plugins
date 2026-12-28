@@ -103,7 +103,6 @@ shell parser):
 - a git command straight after `if`, `while`, `until`, a `case` pattern on the same
   line (`a) git push`), or an opening `(` with no space
 - the first command of a wrapped body (`bash -c 'git push --force'`)
-- a second `git commit` in a one-line command
 - a git command after a lone `&` on the same line (`sleep 1 & git push`)
 - `git` written any other way (`"git"`, `\git`, `/usr/bin/git`)
 - a `; cd <dir>` or `&& cd <dir>` inside quoted, escaped or heredoc text is followed as
