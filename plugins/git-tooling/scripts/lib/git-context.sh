@@ -41,8 +41,8 @@
 # Telling those newlines apart takes a small scanner that tracks quoting. It is
 # not a full shell parser, so it checks itself: if it reaches the end still
 # inside a quote, a parenthesis or a heredoc, it misread something, and it falls
-# back to treating EVERY newline as a separator. That can prompt too often, but
-# it cannot hide a command.
+# back to treating EVERY newline (bar continuations) as a separator. That errs
+# towards prompting too often rather than hiding a command.
 git_ctx_join_lines() {
   printf '%s\n' "$1" | LC_ALL=C awk '
     # kind[] is a stack of what encloses the current character:
@@ -131,7 +131,10 @@ git_ctx_join_lines() {
     }
     {
       sub(/\r$/, "")
-      fallback = fallback (/\\$/ ? substr($0, 1, length($0) - 1) : $0 " ; ")
+      # An even run of backslashes is escaped backslashes, not a continuation,
+      # and a comment line is never continued.
+      joins = match($0, /\\+$/) && RLENGTH % 2 && !/^[ \t]*#/
+      fallback = fallback (joins ? substr($0, 1, length($0) - 1) : $0 " ; ")
     }
     # Inside a heredoc body: nothing to parse, just look for its end.
     doc > 0 {

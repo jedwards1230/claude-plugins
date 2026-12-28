@@ -352,6 +352,13 @@ check_push   "force-push: push after an unterminated heredoc must ask" \
   "$WT_FEAT" "cat <<EOF${NL}git push --force" ask
 check_push   "force-push: push after an unbalanced quote must ask" \
   "$WT_FEAT" "echo it's${NL}git push --force" ask
+# `let x=1<<2` reads as an unclosed heredoc, which triggers that fallback.
+check_push   "force-push: fallback does not join after an escaped backslash" \
+  "$WT_FEAT" "let x=1<<2${NL}echo a\\\\${NL}git push --force" ask
+check_push   "force-push: fallback does not join after a comment" \
+  "$WT_FEAT" "let x=1<<2${NL}# note \\${NL}git push --force" ask
+check_push   "force-push: fallback still joins a continuation" \
+  "$WT_FEAT" "let x=1<<2${NL}git \\${NL} push --force" ask
 
 echo "-- several commits in one multi-line command --"
 # The scan stopped at the first commit. With newlines recognised, a harmless

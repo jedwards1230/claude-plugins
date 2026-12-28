@@ -106,6 +106,8 @@ shell parser):
 - a second `git commit` in a one-line command
 - a git command after a lone `&` on the same line (`sleep 1 & git push`)
 - `git` written any other way (`"git"`, `\git`, `/usr/bin/git`)
+- a `; cd <dir>` or `&& cd <dir>` inside quoted, escaped or heredoc text is followed as
+  if it ran, so a later `git` can be checked against the wrong directory
 
 The reason for the emphasis: every fail-open in these guards *is* silence, which
 is indistinguishable from a correct pass unless the exit code and stderr are
