@@ -76,12 +76,15 @@ discipline, vault hygiene) and never runs plays against live hosts. See
 
 ## `/ansible` skill
 
-A reference skill carrying the authoring/review doctrine plus recent
+A reference skill covering authoring, review, and live rollouts, plus recent
 `ansible-core` / `ansible-lint` behavior the model's training may predate (e.g.
 the 2.19 "Data Tagging" templating overhaul). Its **description is written to
 trigger on the work itself** — playbook/role/inventory/vault edits, idempotency
 and lint fixes, reviews, and delegated "write a role and open a PR" briefs — so
-it loads through the Skill tool without anyone typing `/ansible`. The body holds
+it loads through the Skill tool without anyone typing `/ansible`. It also
+loads for live rollout requests. The primary agent can run a scoped apply
+when the user requests it and the target repo permits it; reviewer and
+authoring-only agents retain their narrower roles. The body holds
 the recent-release notes plus a durable cheatsheet for ansible-lint
 profiles/`noqa`, idempotency, FQCN/role structure, and `ansible-vault`.
 
