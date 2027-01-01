@@ -1,19 +1,16 @@
 ---
 name: ansible
 description: >-
-  This skill should be used whenever Claude writes, edits, fixes, reviews, or
-  debugs Ansible: playbooks, roles, tasks/handlers/defaults/vars YAML,
-  inventory, group_vars/host_vars, or vault files, including a task snippet
-  pasted into the chat, such as "what's wrong with this?" or "how do I fix
-  this?". Typical requests: "write a role", "add a task", "this reports changed
-  on every run", "make it idempotent", "fix the ansible-lint findings", "make
-  --syntax-check pass", "FQCN this playbook", "review this role before I run it
-  against prod", or a delegated brief to implement a role and open a PR. Load it
-  first, before answering or editing. Covers idempotency, FQCN modules, handler
-  wiring, check-mode safety, no_log/vault secret handling, the
-  never-run-against-live-hosts rule, ansible-lint rules and profiles, recent
-  ansible-core/ansible-lint releases (2.19 Data Tagging), and the review
-  severity rubric. Not for cloud-init, plain shell provisioning, or Kubernetes
+  Use when writing, editing, fixing, reviewing, debugging, or running Ansible:
+  playbooks, roles, tasks/handlers/defaults/vars YAML, inventory,
+  group_vars/host_vars, vault files, or pasted task snippets. Typical requests:
+  "write a role", "make this idempotent", "fix the ansible-lint findings",
+  "make --syntax-check pass", "FQCN this playbook", "review this role",
+  "apply this playbook to these hosts", or a delegated brief to implement a role
+  and open a PR. Load it before answering, editing, or running a playbook.
+  Covers idempotency, FQCN, handlers, check-mode and vault safety, approved live
+  applies, ansible-lint profiles, recent ansible-core/ansible-lint releases, and
+  review severity. Not for cloud-init, plain shell provisioning, or Kubernetes
   manifests.
 permalink: tooling/claude-plugins/plugins/ansible-quality/skills/ansible/skill
 ---
@@ -28,13 +25,11 @@ knowledge-base id when content meaningfully changes), verifying against:
   ansible-core: https://github.com/ansible/ansible/blob/devel/changelogs/CHANGELOG-v2.NN.rst
   ansible-lint: https://github.com/ansible/ansible-lint/releases -->
 
-Shared domain knowledge for authoring and reviewing Ansible. Apply it both when
-writing playbooks and roles and when reviewing a diff. If the ansible-quality
-hooks are installed, they run `ansible-lint` and the syntax check on what
-changed; otherwise run both yourself before calling a change done. Lint and
-syntax-check validate *structure*, not
-*behavior* — a playbook can be lint-clean and syntax-valid yet non-idempotent or
-wrong at runtime, so the doctrine below carries the weight the tools can't.
+Shared domain knowledge for authoring, reviewing, and applying Ansible. If the
+ansible-quality hooks are installed, they run `ansible-lint` and the syntax
+check on what changed; otherwise run both yourself before calling a change done.
+Lint and syntax-check validate *structure*, not *behavior* — a playbook can be
+lint-clean and syntax-valid yet non-idempotent or wrong at runtime.
 
 ## Idempotency Culture (lint can't enforce this)
 
@@ -130,22 +125,31 @@ Tagging), privilege & safety, structure. One review-only note: a changed task
 that *should* notify a restart but doesn't is a finding, not just a mismatched
 `notify` name.
 
-## Safety Culture (authoring)
+## Safety Culture (authoring and rollout)
 
-The developer writes config and proves it parses/lints; it does **not** run
-plays against live hosts, and the reviewer runs nothing mutating at all.
+Authoring, linting, and reviewing do not authorize a live apply. Reviewers
+never run playbooks against hosts. Follow the target project's deployment
+rules, including any required merge, operator-only step, or tool approval.
 
-- **No `ansible-playbook` against live infrastructure.** Author the change and
-  hand it off; running the play is the human's call. If a live run is genuinely
-  needed to validate, hand it back to the human to run in their main session —
-  don't run it buffered inside an agent context.
-- The only ansible to run is **non-mutating**: `ansible-lint`, `ansible-playbook
-  --syntax-check`, and at most `--check --diff` against an explicitly-named
-  limit when the user asks. Never a `--limit`-less run.
-- Before proposing anything destructive (stops services, wipes data, reboots,
-  partitions disks), state the **blast radius** plainly — which hosts, what
-  changes, what's at risk — and get explicit confirmation. Don't bury it in a
-  green report.
+- **Run an approved, scoped apply.** When the user explicitly asks you to run a
+  rollout and the project permits it, execute it. A clear request to run an
+  established rollout or a named playbook against a defined target is approval
+  for that scope; don't ask twice for a routine apply.
+- **Verify the target before running.** Resolve the playbook, inventory,
+  `--limit`, and any requested or runbook-required tags. Use `--list-hosts`
+  to check the selection. Check for tasks delegated outside that selection
+  and controller-side effects separately; `--limit` does not constrain them.
+  Use an explicit host or group limit for live runs. Ask if the actual scope
+  differs from what the user authorized or cannot be determined.
+- **Confirm disruptive or destructive effects.** Name the hosts, expected
+  outage or data loss, and what will change before seeking explicit approval
+  for service stops, reboots, wipes, or similar operations. Approval for the
+  routine rollout alone doesn't authorize those effects.
+- **Use check mode when appropriate.** Follow the runbook or use a scoped dry
+  run when it will reduce risk. Inspect tasks that override check mode before
+  running it, and use `--diff` only when it won't disclose secrets. After the
+  apply, verify the expected service or host state and report the actual
+  result; lint and syntax success are not proof of deployment.
 
 ## Environment Gotchas
 
@@ -198,12 +202,13 @@ Recent releases the model's training may predate — confirm against `ansible
   release bar; a repo's `.ansible-lint` may pin a laxer one deliberately — that
   choice wins over any default.
 
-## Non-mutating CLI Quick Reference
+## CLI Quick Reference
 
 ```bash
-ansible-lint <files>                         # lint changed files (repo config wins)
-ansible-lint --profile production <files>    # strict bar (when repo ships no config)
-ansible-playbook --syntax-check <playbook>   # parse-only; no host contact
-ansible-playbook --check --diff -l <host> p  # dry-run a named host (asks first!)
-ansible-vault view <file>                    # inspect an encrypted file
+ansible-lint <files>                             # lint with the repo's config
+ansible-lint --profile production <files>        # strict bar if no repo config
+ansible-playbook --syntax-check <playbook>       # parse-only; no host contact
+ansible-playbook --list-hosts -l <host> <playbook> # list selected play hosts
+ansible-playbook --check -l <host> <playbook>     # scoped dry run, when safe
+ansible-vault view <file>                        # inspect an encrypted file
 ```
