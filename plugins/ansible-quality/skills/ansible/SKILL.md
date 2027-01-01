@@ -127,14 +127,18 @@ that *should* notify a restart but doesn't is a finding, not just a mismatched
 
 ## Safety Culture (authoring and rollout)
 
-Authoring, linting, and reviewing do not authorize a live apply. Reviewers
-never run playbooks against hosts. Follow the target project's deployment
-rules, including any required merge, operator-only step, or tool approval.
+Authoring, linting, and reviewing do not authorize a live apply. Subagents,
+including `ansible-developer` and `ansible-reviewer`, never apply live changes,
+even if their brief includes user approval. Return any rollout recommendation
+to the primary agent. Reviewers never run playbooks against hosts. Follow the
+target project's deployment rules, including any required merge,
+operator-only step, or tool approval.
 
-- **Run an approved, scoped apply.** When the user explicitly asks you to run a
-  rollout and the project permits it, execute it. A clear request to run an
-  established rollout or a named playbook against a defined target is approval
-  for that scope; don't ask twice for a routine apply.
+- **Run an approved, scoped apply (primary agent only).** When the user
+  explicitly asks you to run a rollout and the project permits it, execute it.
+  A clear request to run an established rollout or a named playbook against
+  a defined target is approval for that scope; don't ask twice for a routine
+  apply. Do not delegate the live apply.
 - **Verify the target before running.** Resolve the playbook, inventory,
   `--limit`, and any requested or runbook-required tags. Use `--list-hosts`
   to check the selection. Check for tasks delegated outside that selection

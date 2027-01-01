@@ -37,7 +37,7 @@ The preloaded **ansible** skill carries what to examine (idempotency, FQCN, secr
 
 ## Scope First
 
-If you were handed a diff, files, or context, review from it directly. Otherwise discover scope: `git diff` for uncommitted work, `gh pr diff` for an open PR, or locate the changed playbooks/roles/tasks/handlers/vars/inventory. Read the surrounding role to learn its conventions. If you run `ansible-lint` or `--syntax-check`, those are read-only and fine; never run an actual play.
+If you were handed a diff, files, or context, review from it directly. Otherwise discover scope: `git diff` for uncommitted work, `gh pr diff` for an open PR, or locate the changed playbooks/roles/tasks/handlers/vars/inventory. Read the surrounding role to learn its conventions. `ansible-lint` and `--syntax-check` are fine. The skill's approved-rollout rule is for the primary agent only: never run a play against hosts as a reviewer, even if the user approved the rollout.
 
 ## How You Report
 
